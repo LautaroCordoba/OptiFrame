@@ -1,0 +1,19 @@
+# Tabla de claves conocidas de GameUserSettings.ini. Versión 1 (noviembre de 2026).
+# Solo figuran claves observadas en un archivo real. Nunca se agregan claves al .ini:
+# si una clave no está en el archivo del usuario, el ajuste se salta.
+#
+# id|sección|clave|tipo|evidencia|descripción
+# tipos: bool | entero:min..max | decimal6:min..max (se escribe con 6 decimales)
+# evidencia: solida | debil | placebo
+#
+# El significado de los valores sg.* (0 = bajo/cerca/desactivado ... 3 = épico) es el
+# mapeo estándar de Unreal; ver docs/NO_VERIFICADO.md.
+sombras|ScalabilityGroups|sg.ShadowQuality|entero:0..3|solida|Sombras (0 = desactivadas)
+distancia|ScalabilityGroups|sg.ViewDistanceQuality|entero:0..3|solida|Distancia de visión (0 = cerca)
+texturas|ScalabilityGroups|sg.TextureQuality|entero:0..3|debil|Texturas (0 = bajas)
+efectos|ScalabilityGroups|sg.EffectsQuality|entero:0..3|solida|Efectos (0 = bajos)
+postproceso|ScalabilityGroups|sg.PostProcessQuality|entero:0..3|solida|Post-procesado (0 = bajo)
+resolucion3d|ScalabilityGroups|sg.ResolutionQuality|entero:10..100|debil|Resolución 3D en porcentaje
+desenfoque|/Script/FortniteGame.FortGameUserSettings|bMotionBlur|bool|debil|Desenfoque de movimiento
+vsync|/Script/FortniteGame.FortGameUserSettings|bUseVSync|bool|solida|Sincronización vertical
+limite_fps|/Script/FortniteGame.FortGameUserSettings|FrameRateLimit|decimal6:30..500|solida|Límite de FPS

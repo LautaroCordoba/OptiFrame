@@ -1,0 +1,113 @@
+// Estado compartido entre Rust y las pantallas. Rust lo llena solo con datos reales
+// (o con el backend simulado, marcado "Datos de ejemplo"); nada está fijo en la interfaz.
+
+export struct Fila {
+    ajuste: string,
+    antes: string,
+    despues: string,
+    // "sólida", "débil" o "placebo"
+    evidencia: string,
+}
+
+// Una optimización de la lista. `fase`: "inactiva", "aplicada", "ya" (ya estaba así) o
+// "no" (no aplicada, con `motivo`). `al-abrir`: se nota cuando se abre el juego.
+export struct Optim {
+    nombre: string,
+    detalle: string,
+    evidencia: string,
+    fase: string,
+    al-abrir: bool,
+    motivo: string,
+}
+
+// Una prueba de FPS guardada (los números ya vienen formateados).
+export struct Prueba {
+    fecha: string,
+    // "Fortnite · 52 min · 410 000 frames · con optimización"
+    info: string,
+    fps: string,
+    low: string,
+    low01: string,
+}
+
+export struct Dato {
+    icono: string,
+    etiqueta: string,
+    valor: string,
+}
+
+export struct Aviso {
+    alerta: bool,
+    texto: string,
+}
+
+export struct Opcion {
+    nombre: string,
+    activo: bool,
+}
+
+export global Estado {
+    // 0 Sesión, 1 Diagnóstico, 2 Historial, 3 Configuración
+    in-out property <int> pagina: 0;
+    in property <bool> demo: false;
+    // Textura de grano (la genera Rust) y cuadro actual de las manos ASCII animadas.
+    in property <image> grano;
+    in property <string> ascii-manos;
+    // Panel lateral con la lista de optimizaciones.
+    in-out property <bool> lista-abierta: false;
+    in property <bool> ocupado: false;
+    in property <string> mensaje;
+    in property <bool> mensaje-error: false;
+    in-out property <bool> confirmar-salida: false;
+
+    // Sesión
+    in property <bool> sesion-activa: false;
+    in property <bool> juego-abierto: false;
+    in property <string> perfil;
+    in property <bool> vigia: false;
+    in property <[Optim]> optimizaciones;
+    // Historial de pruebas de FPS.
+    in property <[Prueba]> pruebas;
+    // Con y sin optimización, calculado con las sesiones del historial.
+    in property <string> comparacion;
+    // "7 activas · 5 esperando que se abra el juego"
+    in property <string> optim-resumen;
+    // Se le pidió al launcher abrir Fortnite y todavía no apareció.
+    in property <bool> abriendo: false;
+    in-out property <bool> minimizar-sola: true;
+    in-out property <bool> overlay: true;
+    in-out property <bool> medir-sesion: true;
+
+    // Diagnóstico
+    in property <bool> diag-listo: false;
+    in property <[Dato]> ficha;
+    in property <[Aviso]> avisos;
+
+    // Vista previa
+    in-out property <bool> vp-visible: false;
+    in property <[Fila]> vp-filas;
+    in property <[string]> vp-alertas;
+    // Motivo por el que todavía no se puede aplicar (juego abierto, modo de renderizado).
+    in property <string> vp-bloqueo;
+    in-out property <bool> vp-por-modulo: false;
+    in-out property <[Opcion]> vp-modulos;
+
+    // El usuario volvió a usar la ventana: reanuda la animación si estaba detenida.
+    callback despertar();
+    callback iniciar();
+    callback iniciar-y-abrir();
+    callback abrir-juego();
+    callback aplicar();
+    callback cancelar();
+    callback reintentar();
+    callback detener();
+    callback minimizar();
+    callback revertir();
+    callback analizar();
+    callback jugar-sin-optimizar();
+    callback salir();
+    callback guardar-minimizar(bool);
+    callback guardar-overlay(bool);
+    callback guardar-medir-sesion(bool);
+    callback abrir-pruebas();
+}

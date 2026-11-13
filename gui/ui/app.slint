@@ -1,0 +1,207 @@
+// Ventana principal de BroukenFPS.
+import { Tema, Iconos, Icono, Boton, Casilla, Panel, Encabezado, Grano } from "tema.slint";
+import { Estado, Fila, Dato, Aviso, Opcion, Optim, Prueba } from "estado.slint";
+import { Arte, Ascii } from "ascii.slint";
+import { BarraSuperior } from "barra_superior.slint";
+import { PantallaSesion } from "sesion.slint";
+import { PantallaDiagnostico } from "diagnostico.slint";
+import { VistaPrevia } from "vista_previa.slint";
+import { AboutSlint } from "std-widgets.slint";
+import { Overlay } from "overlay.slint";
+import { PantallaHistorial } from "historial.slint";
+
+export { Estado, Tema, Iconos, Fila, Dato, Aviso, Opcion, Optim, Prueba, Overlay }
+
+component PantallaConfiguracion inherits VerticalLayout {
+    spacing: 0px;
+    Encabezado {
+        seccion: "Configuración";
+        demo: Estado.demo;
+        revertir => {
+            Estado.revertir();
+        }
+    }
+
+    Rectangle {
+        height: 22px;
+    }
+
+    Text {
+        text: "Configuración";
+        color: Tema.texto;
+        font-size: 36px;
+        font-weight: 300;
+        letter-spacing: -0.9px;
+    }
+
+    Rectangle {
+        height: 18px;
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        Casilla {
+            texto: "Minimizar sola al abrir Fortnite";
+            marcada <=> Estado.minimizar-sola;
+            cambio(v) => {
+                Estado.guardar-minimizar(v);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        Casilla {
+            texto: "Mostrar un contador de FPS chico cuando juego en ventana";
+            marcada <=> Estado.overlay;
+            cambio(v) => {
+                Estado.guardar-overlay(v);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        Casilla {
+            texto: "Medir los FPS de cada sesión y guardarlos en el historial";
+            marcada <=> Estado.medir-sesion;
+            cambio(v) => {
+                Estado.guardar-medir-sesion(v);
+            }
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+    }
+
+    // Atribución que exige la licencia Royalty-Free de Slint.
+    Text {
+        text: "Acerca de";
+        color: Tema.texto3;
+        font-size: 12px;
+    }
+
+    AboutSlint {
+        height: 120px;
+    }
+}
+
+export component App inherits Window {
+    title: "BroukenFPS";
+    preferred-width: 1120px;
+    preferred-height: 720px;
+    min-width: 940px;
+    min-height: 620px;
+    background: Tema.fondo;
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+
+    changed width => {
+        Estado.despertar();
+    }
+
+    // Detrás de todo: cualquier movimiento sobre la ventana reanuda la animación si estaba
+    // detenida (ventana minimizada). Los controles de encima reciben sus clics normalmente.
+    TouchArea {
+        pointer-event(e) => {
+            Estado.despertar();
+        }
+    }
+
+    VerticalLayout {
+        BarraSuperior { }
+
+        if Estado.pagina == 0: PantallaSesion {
+            vertical-stretch: 1;
+        }
+        if Estado.pagina != 0: Panel {
+            vertical-stretch: 1;
+            // Luz suave arriba a la derecha, contenida en el panel y debajo del contenido.
+            if !Tema.ligero: Rectangle {
+                clip: true;
+                border-radius: 28px;
+                Rectangle {
+                    x: parent.width - 520px;
+                    y: -300px;
+                    width: 900px;
+                    height: 560px;
+                    background: @radial-gradient(circle, #ffffff17 0%, transparent 62%);
+                }
+            }
+            VerticalLayout {
+                padding-top: 30px;
+                padding-bottom: 28px;
+                padding-left: 40px;
+                padding-right: 40px;
+                if Estado.pagina == 1: PantallaDiagnostico { }
+                if Estado.pagina == 2: PantallaHistorial { }
+                if Estado.pagina == 3: PantallaConfiguracion { }
+            }
+        }
+    }
+
+    if Estado.vp-visible: VistaPrevia { }
+
+    // Cerrar la ventana con una sesión activa: confirmar antes de salir y restaurar.
+    if Estado.confirmar-salida: Rectangle {
+        background: #050504d9;
+        TouchArea { }
+
+        Rectangle {
+            width: 460px;
+            height: caja.preferred-height;
+            border-radius: 28px;
+            border-width: 1px;
+            border-color: #ffffff24;
+            background: Tema.panel;
+            caja := VerticalLayout {
+                padding: 28px;
+                spacing: 12px;
+                Text {
+                    text: "¿Salir y restaurar?";
+                    color: Tema.texto;
+                    font-size: 22px;
+                    font-weight: 600;
+                }
+
+                Text {
+                    text: "Hay una sesión activa. Al salir se restaura el estado original. Para seguir jugando con la optimización, minimizá la ventana.";
+                    color: Tema.texto2;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+
+                Rectangle {
+                    height: 6px;
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: end;
+                    Boton {
+                        texto: "Cancelar";
+                        pulsado => {
+                            Estado.confirmar-salida = false;
+                        }
+                    }
+
+                    Boton {
+                        texto: "Salir y restaurar";
+                        primario: true;
+                        pulsado => {
+                            Estado.salir();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Grano de película sobre todo. No recibe clics. Se dibuja una vez por cuadro.
+    Grano {
+        textura: Estado.grano;
+        width: parent.width;
+        height: parent.height;
+    }
+}

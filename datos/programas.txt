@@ -1,0 +1,43 @@
+# Tipo de cada programa, para decidir cuánto bajarle la prioridad durante la sesión.
+# Versión 1. Formato: prefijo|tipo
+# El prefijo se compara con el nombre del ejecutable en minúsculas y sin ".exe".
+# Tipos: llamadas, captura, navegador, musica, mensajeria, launcher, nube. Lo que no
+# figura acá es "otro".
+#
+# Qué se hace con cada tipo (ver processes::nivel):
+#   llamadas, captura  -> NO se tocan: bajarles la prioridad corta el audio o el video.
+#   nube               -> prioridad mínima: sincronizan en segundo plano sin apuro.
+#   el resto           -> un escalón (bajo lo normal).
+discord|llamadas
+ms-teams|llamadas
+teams|llamadas
+zoom|llamadas
+skype|llamadas
+teamspeak|llamadas
+ts3client|llamadas
+teamviewer|llamadas
+anydesk|llamadas
+obs64|captura
+obs32|captura
+streamlabs|captura
+medal|captura
+chrome|navegador
+msedge|navegador
+firefox|navegador
+brave|navegador
+opera|navegador
+vivaldi|navegador
+spotify|musica
+whatsapp|mensajeria
+telegram|mensajeria
+slack|mensajeria
+steam|launcher
+battle.net|launcher
+eadesktop|launcher
+ubisoftconnect|launcher
+upc|launcher
+galaxyclient|launcher
+onedrive|nube
+dropbox|nube
+googledrivefs|nube
+drivefs|nube

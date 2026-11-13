@@ -1,0 +1,200 @@
+// Pantalla Diagnóstico: "Así está tu PC" en dos columnas, perfil elegido y avisos.
+import { Tema, Iconos, Icono, Boton, Encabezado, Linea } from "tema.slint";
+import { Estado, Dato } from "estado.slint";
+
+component Celda inherits VerticalLayout {
+    in property <Dato> dato;
+    HorizontalLayout {
+        height: 62px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Icono {
+                commands: dato.icono;
+                tinta: Tema.texto2;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Text {
+                text: dato.etiqueta;
+                color: Tema.texto3;
+                font-size: 12px;
+            }
+
+            Text {
+                text: dato.valor;
+                color: Tema.texto;
+                font-size: 15px;
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+    }
+
+    Linea { }
+}
+
+export component PantallaDiagnostico inherits VerticalLayout {
+    spacing: 0px;
+
+    Encabezado {
+        seccion: "Diagnóstico";
+        demo: Estado.demo;
+        revertir => {
+            Estado.revertir();
+        }
+    }
+
+    Rectangle {
+        height: 18px;
+    }
+
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 8px;
+            horizontal-stretch: 1;
+            Text {
+                text: "Así está tu PC";
+                color: Tema.texto;
+                font-size: 36px;
+                font-weight: 300;
+                letter-spacing: -0.9px;
+            }
+
+            Text {
+                text: "Se analiza solo para leer: no cambia nada.";
+                color: Tema.texto2;
+                font-size: 15px;
+            }
+        }
+
+        VerticalLayout {
+            alignment: end;
+            Boton {
+                texto: Estado.ocupado ? "Analizando…" : "Volver a analizar";
+                alto: 44px;
+                habilitado: !Estado.ocupado;
+                pulsado => {
+                    Estado.analizar();
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        height: 18px;
+    }
+
+    if !Estado.diag-listo: Text {
+        text: Estado.ocupado ? "Analizando el equipo…" : "Todavía no se analizó el equipo.";
+        color: Tema.texto3;
+        font-size: 14px;
+    }
+    if Estado.diag-listo: Linea { }
+    if Estado.diag-listo: HorizontalLayout {
+        height: 46px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Icono {
+                commands: Iconos.escudo-ok;
+                lado: 18px;
+                grosor: 1.7px;
+                tinta: Tema.ok;
+            }
+        }
+
+        Text {
+            text: "Perfil elegido automáticamente: " + Estado.perfil;
+            color: Tema.texto;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    if Estado.diag-listo: Linea { }
+    if Estado.diag-listo: Flickable {
+        VerticalLayout {
+            alignment: start;
+            HorizontalLayout {
+                spacing: 40px;
+                VerticalLayout {
+                    alignment: start;
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    for d[i] in Estado.ficha: VerticalLayout {
+                        if Math.mod(i, 2) == 0: Celda {
+                            dato: d;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: start;
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    for d[i] in Estado.ficha: VerticalLayout {
+                        if Math.mod(i, 2) == 1: Celda {
+                            dato: d;
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 20px;
+            }
+
+            Text {
+                text: "Avisos";
+                color: Tema.texto;
+                font-size: 15px;
+                font-weight: 600;
+            }
+
+            Rectangle {
+                height: 4px;
+            }
+
+            if Estado.avisos.length == 0: Text {
+                text: "Sin avisos.";
+                color: Tema.texto3;
+                font-size: 14px;
+            }
+            for a in Estado.avisos: VerticalLayout {
+                HorizontalLayout {
+                    min-height: 44px;
+                    spacing: 12px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icono {
+                            commands: a.alerta ? Iconos.triangulo : Iconos.info;
+                            lado: 18px;
+                            grosor: 1.8px;
+                            tinta: a.alerta ? Tema.alerta : Tema.texto2;
+                        }
+                    }
+
+                    Text {
+                        // Texto además del ícono: "Atención" no depende del color.
+                        text: a.alerta ? "Atención: " + a.texto : a.texto;
+                        color: Tema.inactivo;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                }
+
+                Linea { }
+            }
+        }
+    }
+}

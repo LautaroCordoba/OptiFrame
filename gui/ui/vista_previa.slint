@@ -1,0 +1,345 @@
+// Vista previa de cambios: diálogo modal sobre fondo oscurecido. No se aplica nada
+// hasta que el usuario confirma.
+//
+// Estructura: arriba el encabezado, en el medio la tabla y los avisos (recortado si no
+// entra) y abajo, siempre a la vista, la confirmación y los botones. Los botones nunca
+// quedan fuera de la ventana, por alta que sea la lista.
+import { Tema, Iconos, Icono, Boton, Casilla, Enlace, Evidencia, Linea } from "tema.slint";
+import { Estado } from "estado.slint";
+
+export component VistaPrevia inherits Rectangle {
+    background: #030305d9;
+    // Alto estimado del bloque de avisos (una caja con una línea por aviso).
+    property <length> alto-avisos: Estado.vp-alertas.length == 0 ? 0px : Estado.vp-alertas.length * 22px + 44px;
+    // Filas de la tabla que entran en la ventana. Lo fijo (encabezado y pie) ocupa unos
+    // 370 px y la cabecera de la tabla y la línea de "más" otros 61.
+    property <int> max-filas: Math.floor((root.height - 470px - alto-avisos) / 37px) < 2 ? 2 : Math.floor((root.height - 470px - alto-avisos) / 37px);
+
+    // Bloquea los clics hacia la pantalla de atrás.
+    TouchArea { }
+
+    Rectangle {
+        width: min(700px, parent.width - 40px);
+        height: min(contenido.preferred-height + 24px, parent.height - 40px);
+        border-radius: 34px;
+        border-width: 1px;
+        border-color: #ffffff24;
+        background: Tema.panel;
+        clip: true;
+
+        contenido := VerticalLayout {
+            padding: 26px;
+            padding-left: 34px;
+            padding-right: 34px;
+            spacing: 0px;
+
+            HorizontalLayout {
+                spacing: 16px;
+                Text {
+                    text: "Vista previa de cambios";
+                    color: Tema.texto;
+                    font-size: 26px;
+                    font-weight: 600;
+                    letter-spacing: -0.5px;
+                    horizontal-stretch: 1;
+                }
+
+                if Estado.demo: Text {
+                    text: "Datos de ejemplo";
+                    color: Tema.texto3;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle {
+                height: 8px;
+            }
+
+            Text {
+                text: "Revisá qué va a cambiar. No se aplica nada hasta que confirmes.";
+                color: Tema.texto2;
+                font-size: 14px;
+            }
+
+            Rectangle {
+                height: 16px;
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Icono {
+                    commands: Iconos.escudo-ok;
+                    lado: 17px;
+                    grosor: 1.7px;
+                    tinta: Tema.ok;
+                }
+
+                Text {
+                    text: "Perfil elegido: " + Estado.perfil;
+                    color: Tema.texto2;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            Rectangle {
+                height: 10px;
+            }
+
+            // Medio: tabla y avisos. Si no entra, se recorta; el pie sigue a la vista.
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: 60px;
+                // Los avisos largos se parten en dos líneas: se reserva lugar de más.
+                preferred-height: medio.preferred-height + 44px;
+                clip: true;
+
+                medio := VerticalLayout {
+                    alignment: start;
+                    HorizontalLayout {
+                        height: 30px;
+                        Text {
+                            text: "Ajuste";
+                            color: Tema.texto3;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            width: 36%;
+                            min-width: 0px;
+                        }
+
+                        Text {
+                            text: "Ahora";
+                            color: Tema.texto3;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            width: 22%;
+                            min-width: 0px;
+                        }
+
+                        Text {
+                            text: "Pasará a";
+                            color: Tema.texto3;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            width: 24%;
+                            min-width: 0px;
+                        }
+
+                        Text {
+                            text: "Evidencia";
+                            color: Tema.texto3;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 7;
+                            min-width: 80px;
+                        }
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: #ffffff1a;
+                    }
+
+                    if Estado.vp-filas.length == 0: Text {
+                        text: "No hay ningún cambio para aplicar: todo está ya en el valor del perfil.";
+                        color: Tema.texto3;
+                        font-size: 14px;
+                        height: 44px;
+                        vertical-alignment: center;
+                    }
+                    for f[i] in Estado.vp-filas: VerticalLayout {
+                        if i < max-filas: VerticalLayout {
+                            HorizontalLayout {
+                                height: 36px;
+                                Text {
+                                    text: f.ajuste;
+                                    color: Tema.texto;
+                                    font-size: 14px;
+                                    font-weight: 500;
+                                    vertical-alignment: center;
+                                    width: 36%;
+                                    overflow: elide;
+                                    min-width: 0px;
+                                }
+
+                                Text {
+                                    text: f.antes;
+                                    color: Tema.texto3;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                    width: 22%;
+                                    overflow: elide;
+                                    min-width: 0px;
+                                }
+
+                                Text {
+                                    text: f.despues;
+                                    color: Tema.texto;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                    width: 24%;
+                                    overflow: elide;
+                                    min-width: 0px;
+                                }
+
+                                Rectangle {
+                                    horizontal-stretch: 7;
+                                    min-width: 80px;
+                                    Evidencia {
+                                        nivel: f.evidencia;
+                                        x: 0px;
+                                        height: parent.height;
+                                    }
+                                }
+                            }
+
+                            Linea { }
+                        }
+                    }
+                    if Estado.vp-filas.length > max-filas: Text {
+                        text: "+ " + (Estado.vp-filas.length - max-filas) + " más. Se aplican igual: la lista completa está en la pantalla Sesión.";
+                        color: Tema.texto3;
+                        font-size: 12px;
+                        height: 30px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    // Avisos en una sola caja (ícono y texto en cada línea).
+                    if Estado.vp-alertas.length > 0: VerticalLayout {
+                        padding-top: 10px;
+                        Rectangle {
+                            border-radius: 18px;
+                            border-width: 1px;
+                            border-color: #FBBF244d;
+                            background: #FBBF240d;
+                            VerticalLayout {
+                                padding: 10px;
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                spacing: 6px;
+                                for a in Estado.vp-alertas: HorizontalLayout {
+                                    spacing: 10px;
+                                    VerticalLayout {
+                                        alignment: start;
+                                        Icono {
+                                            commands: Iconos.triangulo;
+                                            lado: 16px;
+                                            grosor: 1.8px;
+                                            tinta: Tema.alerta;
+                                        }
+                                    }
+
+                                    Text {
+                                        text: "Atención: " + a;
+                                        color: Tema.inactivo;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                        horizontal-stretch: 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Pie: siempre a la vista.
+            Rectangle {
+                height: 10px;
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                padding-left: 4px;
+                VerticalLayout {
+                    alignment: start;
+                    Icono {
+                        commands: Estado.vp-bloqueo == "" ? Iconos.circulo-ok : Iconos.triangulo;
+                        lado: 18px;
+                        grosor: 1.8px;
+                        tinta: Estado.vp-bloqueo == "" ? Tema.ok : Tema.alerta;
+                    }
+                }
+
+                Text {
+                    text: Estado.vp-bloqueo == "" ? "Fortnite y el launcher están cerrados. Antes de empezar se crea un punto de restauración de Windows." : Estado.vp-bloqueo;
+                    color: Estado.vp-bloqueo == "" ? Tema.texto2 : Tema.inactivo;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+
+            Rectangle {
+                height: 6px;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                Casilla {
+                    texto: "Minimizar sola cuando se abra Fortnite";
+                    marcada <=> Estado.minimizar-sola;
+                    cambio(v) => {
+                        Estado.guardar-minimizar(v);
+                    }
+                }
+            }
+
+            // Confirmación módulo por módulo.
+            if Estado.vp-por-modulo: HorizontalLayout {
+                spacing: 18px;
+                alignment: start;
+                for m[i] in Estado.vp-modulos: Casilla {
+                    texto: m.nombre;
+                    marcada: m.activo;
+                    cambio(v) => {
+                        Estado.vp-modulos[i].activo = v;
+                    }
+                }
+            }
+            Rectangle {
+                height: 8px;
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                if !Estado.vp-por-modulo: Enlace {
+                    texto: "Aplicar módulo por módulo";
+                    pulsado => {
+                        Estado.vp-por-modulo = true;
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
+                Boton {
+                    texto: "Cancelar";
+                    pulsado => {
+                        Estado.cancelar();
+                    }
+                }
+
+                if Estado.vp-bloqueo != "": Boton {
+                    texto: Estado.ocupado ? "Comprobando…" : "Volver a comprobar";
+                    primario: true;
+                    habilitado: !Estado.ocupado;
+                    pulsado => {
+                        Estado.reintentar();
+                    }
+                }
+                if Estado.vp-bloqueo == "": Boton {
+                    texto: Estado.ocupado ? "Aplicando…" : "Aplicar y empezar";
+                    primario: true;
+                    habilitado: !Estado.ocupado && Estado.vp-filas.length > 0;
+                    pulsado => {
+                        Estado.aplicar();
+                    }
+                }
+            }
+        }
+    }
+}

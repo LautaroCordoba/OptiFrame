@@ -1,0 +1,15 @@
+# Tabla modelo -> generación de GPU. Versión 1.
+# patrón|generación   (el patrón se busca dentro del nombre del modelo, sin distinguir mayúsculas)
+# Un modelo que no figura acá se trata como hardware NO VALIDADO.
+GTX 9|maxwell
+GT 10|pascal
+GTX 10|pascal
+GTX 16|turing
+RTX 20|turing
+RTX 30|ampere
+RTX 40|ada
+RTX 50|blackwell
+RX 4|polaris
+RX 5|polaris-navi
+RX 6|navi2
+RX 7|navi3

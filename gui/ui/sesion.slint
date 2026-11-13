@@ -1,0 +1,480 @@
+// Pantalla Sesión ("Foco"): las manos ASCII arriba, el botón para abrir Fortnite como
+// protagonista y, a pedido, un panel lateral con la lista de optimizaciones y su estado.
+import { Tema, Iconos, Icono, Boton, Enlace, Foco, Etiqueta } from "tema.slint";
+import { Estado, Optim } from "estado.slint";
+import { Manos } from "ascii.slint";
+
+// Botón principal, grande, con un halo fijo (sin animar: dibujar menos es consumir menos).
+component BotonGrande inherits Rectangle {
+    in property <string> texto;
+    in property <string> icono;
+    in property <bool> habilitado: true;
+    callback pulsado();
+
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-enabled: habilitado;
+    accessible-action-default => {
+        if (habilitado) {
+            pulsado();
+        }
+    }
+
+    height: 76px;
+    min-width: max(380px, fila.preferred-width + 20px);
+    horizontal-stretch: 0;
+
+    // Halo violeta: tres pastillas concéntricas translúcidas (sin bordes duros ni animación).
+    if !Tema.ligero && habilitado: Rectangle {
+        x: -26px;
+        y: -26px;
+        width: parent.width + 52px;
+        height: parent.height + 52px;
+        border-radius: self.height / 2;
+        background: #6C63FF0d;
+    }
+    if !Tema.ligero && habilitado: Rectangle {
+        x: -16px;
+        y: -16px;
+        width: parent.width + 32px;
+        height: parent.height + 32px;
+        border-radius: self.height / 2;
+        background: #6C63FF14;
+    }
+    if !Tema.ligero && habilitado: Rectangle {
+        x: -8px;
+        y: -8px;
+        width: parent.width + 16px;
+        height: parent.height + 16px;
+        border-radius: self.height / 2;
+        background: #6C63FF1f;
+    }
+    Rectangle {
+        border-radius: 38px;
+        border-width: 1px;
+        border-color: #ffffff;
+        background: toque.has-hover && habilitado ? #ffffff : #EFEEEA;
+        opacity: habilitado ? 1 : 0.5;
+        animate background { duration: 120ms; }
+    }
+
+    foco := FocusScope {
+        enabled: habilitado;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.pulsado();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    toque := TouchArea {
+        enabled: habilitado;
+        mouse-cursor: pointer;
+        clicked => {
+            root.pulsado();
+        }
+    }
+
+    fila := HorizontalLayout {
+        padding-left: 40px;
+        padding-right: 40px;
+        spacing: 14px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icono {
+                commands: icono;
+                lado: 24px;
+                grosor: 1.8px;
+                tinta: #0A0A09;
+            }
+        }
+
+        Text {
+            text: texto;
+            color: #0A0A09;
+            font-size: 21px;
+            font-weight: 600;
+            letter-spacing: -0.2px;
+            vertical-alignment: center;
+        }
+    }
+
+    if foco.has-focus: Foco {
+        radio: 38px;
+    }
+}
+
+// Una optimización con su estado. El estado siempre lleva ícono y texto, nunca solo color.
+component FilaOptim inherits Rectangle {
+    in property <Optim> o;
+    // "no" | "inactiva" | "esperando" | "activa" | "ya"
+    property <string> clave: o.fase == "no" ? "no" : (o.fase == "inactiva" ? "inactiva" : (o.fase == "ya" ? "ya" : (o.al-abrir && !Estado.juego-abierto ? "esperando" : "activa")));
+    property <string> texto: clave == "no" ? "No aplicada" : (clave == "inactiva" ? "Cambiará" : (clave == "esperando" ? "Esperando el juego" : (clave == "ya" ? "Ya estaba así" : "Activa")));
+    property <string> icono: clave == "no" ? Iconos.triangulo : (clave == "inactiva" ? Iconos.circulo : (clave == "esperando" ? Iconos.historial : (clave == "ya" ? Iconos.circulo-ok : Iconos.check)));
+    // Como en el diseño: violeta para lo que ya rige, neutro para lo que cambiará.
+    property <color> tinta: clave == "no" ? Tema.alerta : (clave == "inactiva" ? #D2D1CB : #CBC6FF);
+
+    accessible-role: list-item;
+    accessible-label: o.nombre + ": " + texto;
+
+    height: 58px;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: #ffffff0f;
+    background: #ffffff06;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            Text {
+                text: o.nombre;
+                color: Tema.texto;
+                font-size: 13px;
+                overflow: elide;
+            }
+
+            Text {
+                text: clave == "no" ? o.motivo : o.detalle;
+                color: Tema.texto3;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 26px;
+                width: pildora.preferred-width;
+                border-radius: 13px;
+                background: clave == "inactiva" ? #ffffff0f : tinta.transparentize(0.9);
+                pildora := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 5px;
+                            height: 5px;
+                            border-radius: 2.5px;
+                            background: root.tinta;
+                        }
+                    }
+
+                    Text {
+                        text: texto;
+                        color: root.tinta;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Panel lateral con la lista completa. Crece con scroll, así que sostiene más optimizaciones.
+component PanelLista inherits Rectangle {
+    border-radius: 28px;
+    border-width: 1px;
+    border-color: #ffffff1f;
+    background: @linear-gradient(180deg, #222220 0%, #101010 100%);
+
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 20px;
+            padding-bottom: 12px;
+            spacing: 10px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 3px;
+                Text {
+                    text: "Optimizaciones";
+                    color: Tema.texto;
+                    font-size: 17px;
+                    font-weight: 500;
+                }
+
+                Text {
+                    text: Estado.optim-resumen;
+                    color: Tema.texto3;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+            }
+
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                border-width: 1px;
+                border-color: #ffffff24;
+                accessible-role: button;
+                accessible-label: "Cerrar la lista";
+                accessible-action-default => {
+                    Estado.lista-abierta = false;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Estado.lista-abierta = false;
+                    }
+                }
+
+                Icono {
+                    commands: "M6 6l12 12M18 6L6 18";
+                    lado: 16px;
+                    grosor: 1.8px;
+                    tinta: Tema.texto2;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+        }
+
+        if Estado.optimizaciones.length == 0: HorizontalLayout {
+            padding: 20px;
+            Text {
+                text: Estado.ocupado ? "Leyendo la configuración de tu PC…" : "No se pudo armar la lista de optimizaciones.";
+                color: Tema.texto3;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: lista.preferred-height;
+            lista := VerticalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-bottom: 8px;
+                spacing: 4px;
+                alignment: start;
+                for o in Estado.optimizaciones: FilaOptim {
+                    o: o;
+                }
+            }
+        }
+
+    }
+}
+
+export component PantallaSesion inherits Rectangle {
+    property <length> lateral: Estado.lista-abierta ? 392px : 0px;
+    // Texto de estado debajo del botón principal.
+    property <string> detalle: Estado.sesion-activa ? (Estado.juego-abierto ? "Fortnite está en ejecución con las optimizaciones activas." : (Estado.abriendo ? "Abriendo Fortnite…" : "Optimizaciones aplicadas. Abrí Fortnite para que se activen.")) : (Estado.abriendo ? "Abriendo Fortnite…" : (Estado.ocupado ? "Aplicando…" : ""));
+
+    // Luz suave detrás de las manos, centrada en la escena.
+    if !Tema.ligero: Rectangle {
+        x: 0px;
+        width: parent.width - lateral;
+        height: parent.height;
+        background: @radial-gradient(circle, #ffffff17 0%, transparent 42%);
+    }
+
+    VerticalLayout {
+        x: 0px;
+        width: parent.width - lateral;
+        spacing: 0px;
+
+        Manos {
+            height: 318px;
+        }
+
+        Rectangle {
+            height: 26px;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            BotonGrande {
+                texto: Estado.juego-abierto ? "Detener y restaurar" : (Estado.abriendo ? "Abriendo Fortnite…" : (Estado.ocupado ? "Aplicando…" : "Abrir Fortnite"));
+                icono: Estado.juego-abierto ? Iconos.revertir : Iconos.rayo;
+                habilitado: Estado.juego-abierto ? !Estado.ocupado : (!Estado.abriendo && !Estado.ocupado);
+                pulsado => {
+                    if (Estado.juego-abierto) {
+                        Estado.detener();
+                    } else if (Estado.sesion-activa) {
+                        Estado.abrir-juego();
+                    } else {
+                        Estado.iniciar-y-abrir();
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 10px;
+        }
+
+        if detalle != "": Text {
+            text: detalle;
+            color: Tema.texto2;
+            font-size: 13px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        if Estado.mensaje != "": Text {
+            text: Estado.mensaje;
+            color: Estado.mensaje-error ? Tema.alerta : Tema.texto2;
+            font-size: 13px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        Rectangle {
+            height: 20px;
+        }
+
+        // Perfil de la PC y botón que abre la lista de optimizaciones.
+        HorizontalLayout {
+            alignment: center;
+            spacing: 14px;
+            height: 40px;
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Icono {
+                        commands: Iconos.escudo-ok;
+                        lado: 15px;
+                        grosor: 1.8px;
+                        tinta: Tema.ok;
+                    }
+                }
+
+                Text {
+                    text: Estado.perfil != "" ? Estado.perfil : "Leyendo tu PC…";
+                    color: Tema.texto2;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 3px;
+                    height: 3px;
+                    border-radius: 1.5px;
+                    background: Tema.texto3;
+                }
+            }
+
+            Rectangle {
+                height: 40px;
+                width: lista-fila.preferred-width;
+                border-radius: 20px;
+                border-width: 1px;
+                border-color: #ffffff29;
+                background: toque-lista.has-hover ? #ffffff17 : #0C0C0BB3;
+                accessible-role: button;
+                accessible-label: "Optimizaciones";
+                accessible-action-default => {
+                    Estado.lista-abierta = !Estado.lista-abierta;
+                }
+                toque-lista := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Estado.lista-abierta = !Estado.lista-abierta;
+                    }
+                }
+
+                lista-fila := HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 14px;
+                    spacing: 8px;
+                    Text {
+                        text: Estado.optimizaciones.length + " optimizaciones";
+                        color: Tema.texto;
+                        font-size: 13px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Icono {
+                            commands: "M9 5l7 7-7 7";
+                            lado: 14px;
+                            grosor: 1.8px;
+                            tinta: Tema.texto;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+        }
+
+        // Pie: "Datos de ejemplo" a la izquierda (solo con el backend simulado) y, al centro,
+        // "Revertir ahora".
+        Rectangle {
+            height: 58px;
+            if Estado.demo: Text {
+                x: 32px;
+                text: "Datos de ejemplo";
+                color: Tema.texto3;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            Rectangle {
+                width: revertir-fila.preferred-width + 24px;
+                height: 44px;
+                y: 0px;
+                x: (parent.width - self.width) / 2;
+                accessible-role: button;
+                accessible-label: "Revertir ahora";
+                accessible-action-default => {
+                    Estado.revertir();
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Estado.revertir();
+                    }
+                }
+
+                revertir-fila := HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icono {
+                            commands: Iconos.revertir;
+                            lado: 15px;
+                            grosor: 1.6px;
+                            tinta: Tema.texto2;
+                        }
+                    }
+
+                    Text {
+                        text: "Revertir ahora";
+                        color: Tema.texto2;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    if Estado.lista-abierta: PanelLista {
+        x: parent.width - 388px;
+        y: 8px;
+        width: 372px;
+        height: parent.height - 24px;
+    }
+}

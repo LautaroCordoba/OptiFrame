@@ -1,0 +1,46 @@
+[package]
+name = "brouken-gui"
+description = "Interfaz gráfica de BroukenFPS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "broukenfps"
+path = "src/main.rs"
+
+[dependencies]
+brouken-core = { path = "../core" }
+
+# Slint: toolkit de interfaz. Sin las funciones por defecto para no arrastrar el
+# renderizador por software, Qt ni estilos de widgets que no se usan.
+#   backend-winit     ventana y eventos nativos de Windows
+#   renderer-femtovg  dibujo por OpenGL (el único liviano que soporta trazos vectoriales)
+#   accessibility     nombres accesibles y lectores de pantalla
+#   compat-1-2        exigida por Slint al desactivar las funciones por defecto
+[dependencies.slint]
+version = "1.18"
+default-features = false
+features = ["std", "backend-winit", "renderer-femtovg", "accessibility", "compat-1-2"]
+
+# Bandeja del sistema, minimizado sin activar y prioridad propia.
+[dependencies.windows-sys]
+version = "0.59"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# Compila los archivos .slint a Rust durante el build.
+[build-dependencies]
+slint-build = "1.18"

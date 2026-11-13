@@ -1,0 +1,33 @@
+// Arte ASCII. Las manos animadas las calcula Rust (ascii.rs); lo estático vive acá.
+import { Tema } from "tema.slint";
+import { Estado } from "estado.slint";
+
+export global Arte {
+    // Columna clásica, para las pantallas que todavía no están (Fase 3).
+    out property <string> columna: "    _______________\n   |_______________|\n     |  |  |  |  |\n     |  |  |  |  |\n     |  |  |  |  |\n     |  |  |  |  |\n     |  |  |  |  |\n     |  |  |  |  |\n   __|__|__|__|__|__\n  |_________________|\n /___________________\\";
+}
+
+// Texto de ancho fijo con tipografía monoespaciada.
+export component Ascii inherits Text {
+    font-family: "Consolas";
+    font-size: 11px;
+    color: Tema.texto2;
+    wrap: no-wrap;
+    letter-spacing: 0px;
+}
+
+// Las manos de "La creación de Adán". Los dibujos no se mueven: solo cambian algunos
+// caracteres (Rust). La fuente sigue al ancho disponible para que el texto ocupe todo el
+// ancho, con los dedos al centro, y queda pegado abajo, cerca del botón.
+export component Manos inherits Rectangle {
+    clip: true;
+    if !Tema.ligero: Ascii {
+        text: Estado.ascii-manos;
+        color: #ffffffc8;
+        font-size: root.width / 98.7;
+        // El arte (200 columnas) es el del diseño: el hueco entre las puntas de los dedos
+        // índice (columna ~109) queda en el centro de la ventana, sobre el botón.
+        x: -parent.width * 0.084;
+        y: parent.height - self.height;
+    }
+}

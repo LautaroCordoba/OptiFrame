@@ -1,0 +1,371 @@
+// Lenguaje visual "grafito y luz": negro cálido, superficies de grafito con líneas finas,
+// grano, una luz suave arriba a la derecha y un único acento índigo en lo activo.
+// Sin sombras ni desenfoque: dibujar menos es lo que mantiene el consumo en cero.
+
+export global Tema {
+    in-out property <color> acento: #6C63FF;
+    // "Modo ligero": sin grano, sin luz y sin animación.
+    in-out property <bool> ligero: false;
+    out property <color> fondo: #0B0B0A;
+    out property <color> superficie-a: #1B1B1A;
+    out property <color> superficie-b: #131312;
+    out property <color> texto: #EFEEEA;
+    out property <color> texto2: #A8A7A1;
+    out property <color> texto3: #85847E;
+    out property <color> inactivo: #D2D1CB;
+    out property <color> ok: #CBC6FF;
+    out property <color> alerta: #FBBF24;
+    out property <color> linea: #ffffff14;
+    // Botón principal: pastilla clara, como en las referencias.
+    out property <color> primario: #EFEEEA;
+    out property <color> sobre-primario: #0B0B0A;
+    out property <brush> panel: @linear-gradient(180deg, self.superficie-a 0%, self.superficie-b 100%);
+    out property <color> resplandor: self.acento.transparentize(0.75);
+}
+
+// Íconos propios de trazo fino, en una grilla de 24 x 24.
+export global Iconos {
+    out property <string> sesion: "M3 12h4l2.5-7 5 14 2.5-7h4";
+    out property <string> diagnostico: "M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0M16 16l4.5 4.5";
+    out property <string> comparar: "M5 20V12M12 20V5M19 20v-9";
+    out property <string> avisos: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0";
+    out property <string> historial: "M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0M12 7.5V12l3 2";
+    out property <string> backups: "M3.5 4.5h17v4.5h-17zM5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4";
+    out property <string> plan: "M12 3.5l7.5 8.5-7.5 8.5L4.5 12z";
+    out property <string> config: "M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0";
+    out property <string> revertir: "M4.5 12a7.5 7.5 0 1 0 7.5-7.5H8M10.5 2L8 4.5 10.5 7";
+    out property <string> ojo: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z";
+    out property <string> cpu: "M6 6h12v12h-12zM9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3";
+    out property <string> escudo: "M12 3.5l7 2.5v5.5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6z";
+    out property <string> escudo-ok: "M12 3.5l7 2.5v5.5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6zM8.5 12l2.5 2.5L15.5 10";
+    out property <string> check: "M5 12.5l4.5 4.5L19 7.5";
+    out property <string> triangulo: "M12 4l9 16H3zM12 10v4M12 17v.5";
+    out property <string> info: "M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0M12 11v5M12 8v.5";
+    out property <string> circulo: "M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0";
+    out property <string> circulo-ok:"M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0M8.5 12l2.5 2.5L15.5 10";
+    out property <string> video: "M3 6h18v11h-18zM7 20.5h10M12 17v3.5";
+    out property <string> memoria: "M3 8h18v8h-18zM7 8v8M12 8v8M17 8v8";
+    out property <string> disco: "M3.5 4.5h17v4.5h-17zM5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9";
+    out property <string> windows: "M3 4h18v13h-18zM9 20.5h6M12 17v3.5";
+    out property <string> rayo: "M13 3L5 13.5h6L10 21l8-10.5h-6z";
+    out property <string> menu: "M4 7h16M4 12h16M4 17h16";
+}
+
+export component Icono inherits Path {
+    in property <color> tinta: Tema.texto;
+    in property <length> grosor: 1.5px;
+    in property <length> lado: 22px;
+    width: lado;
+    height: lado;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: tinta;
+    stroke-width: grosor;
+    fill: transparent;
+}
+
+// Contorno de foco de teclado: blanco, 2 px, separado 3 px.
+export component Foco inherits Rectangle {
+    in property <length> radio;
+    Rectangle {
+        x: -5px;
+        y: -5px;
+        width: root.width + 10px;
+        height: root.height + 10px;
+        border-radius: radio + 5px;
+        border-width: 2px;
+        border-color: white;
+    }
+}
+
+// Divisor que se desvanece en los extremos.
+export component Divisor inherits Rectangle {
+    height: 1px;
+    background: @linear-gradient(90deg, transparent 0%, #ffffff24 50%, transparent 100%);
+}
+
+export component Linea inherits Rectangle {
+    height: 1px;
+    background: Tema.linea;
+}
+
+// Panel de grafito con borde fino. Sin sombra.
+export component Panel inherits Rectangle {
+    in property <length> radio: 28px;
+    in property <brush> fondo: Tema.panel;
+    border-radius: radio;
+    border-width: 1px;
+    border-color: #ffffff17;
+    background: fondo;
+}
+
+// Grano de película sobre toda la ventana (la imagen la genera Rust al arrancar).
+export component Grano inherits Image {
+    in property <image> textura;
+    source: textura;
+    horizontal-tiling: repeat;
+    vertical-tiling: repeat;
+    opacity: Tema.ligero ? 0 : 0.55;
+}
+
+// Etiqueta de sección: mayúsculas chicas con separación entre letras.
+export component Etiqueta inherits Text {
+    color: Tema.texto3;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.6px;
+}
+
+// Botón en pastilla. `primario` usa el degradado del acento; el resto es "fantasma".
+export component Boton inherits Rectangle {
+    in property <string> texto;
+    in property <string> icono;
+    in property <bool> primario;
+    in property <bool> habilitado: true;
+    in property <length> alto: 46px;
+    callback pulsado();
+
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-enabled: habilitado;
+    accessible-action-default => {
+        if (habilitado) {
+            pulsado();
+        }
+    }
+
+    height: alto;
+    min-width: fila.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: primario ? #ffffff : #ffffff29;
+    background: primario ? (toque.has-hover && habilitado ? #ffffff : Tema.primario) : (toque.has-hover && habilitado ? #ffffff17 : #ffffff08);
+    opacity: habilitado ? 1 : 0.45;
+    animate background { duration: 120ms; }
+
+    foco := FocusScope {
+        enabled: habilitado;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.pulsado();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    toque := TouchArea {
+        enabled: habilitado;
+        mouse-cursor: pointer;
+        clicked => {
+            root.pulsado();
+        }
+    }
+
+    fila := HorizontalLayout {
+        padding-left: 22px;
+        padding-right: 22px;
+        spacing: 8px;
+        alignment: center;
+        if icono != "": VerticalLayout {
+            alignment: center;
+            Icono {
+                commands: icono;
+                lado: 16px;
+                grosor: 1.6px;
+                tinta: primario ? Tema.sobre-primario : Tema.texto;
+            }
+        }
+        Text {
+            text: texto;
+            color: primario ? Tema.sobre-primario : Tema.texto;
+            font-size: 14px;
+            font-weight: primario ? 600 : 500;
+            vertical-alignment: center;
+        }
+    }
+
+    if foco.has-focus: Foco {
+        radio: root.height / 2;
+    }
+}
+
+// Casilla de verificación con su texto. Objetivo de clic de 44 px de alto.
+export component Casilla inherits Rectangle {
+    in property <string> texto;
+    in-out property <bool> marcada;
+    callback cambio(bool);
+
+    accessible-role: checkbox;
+    accessible-label: texto;
+    accessible-checkable: true;
+    accessible-checked: marcada;
+    accessible-action-default => {
+        alternar();
+    }
+
+    function alternar() {
+        marcada = !marcada;
+        cambio(marcada);
+    }
+
+    height: 44px;
+    min-width: fila.preferred-width;
+    horizontal-stretch: 0;
+
+    foco := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.alternar();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.alternar();
+        }
+    }
+
+    fila := HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: marcada ? #ffffff59 : #ffffff40;
+                background: marcada ? Tema.acento : #ffffff0a;
+                if marcada: Icono {
+                    commands: Iconos.check;
+                    lado: 14px;
+                    grosor: 2.4px;
+                    tinta: white;
+                    x: 2px;
+                    y: 2px;
+                }
+            }
+        }
+        Text {
+            text: texto;
+            color: Tema.texto2;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+
+    if foco.has-focus: Foco {
+        radio: 8px;
+    }
+}
+
+// Enlace de texto subrayado.
+export component Enlace inherits Rectangle {
+    in property <string> texto;
+    callback pulsado();
+
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-action-default => {
+        pulsado();
+    }
+
+    height: 44px;
+    width: etiqueta.preferred-width;
+    horizontal-stretch: 0;
+
+    foco := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.pulsado();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.pulsado();
+        }
+    }
+
+    etiqueta := Text {
+        text: texto;
+        color: Tema.inactivo;
+        font-size: 13px;
+        vertical-alignment: center;
+        height: parent.height;
+    }
+
+    Rectangle {
+        y: parent.height / 2 + 9px;
+        height: 1px;
+        background: Tema.inactivo;
+    }
+
+    if foco.has-focus: Foco {
+        radio: 6px;
+    }
+}
+
+// Evidencia de un ajuste: SIEMPRE ícono y texto, nunca solo color.
+export component Evidencia inherits HorizontalLayout {
+    in property <string> nivel;
+    // En listas largas el color no se usa (el ámbar queda para advertencias reales).
+    in property <bool> neutral;
+    property <color> tinta: neutral ? Tema.texto2 : (nivel == "sólida" ? Tema.ok : (nivel == "débil" ? Tema.alerta : Tema.texto2));
+    spacing: 6px;
+    alignment: start;
+    VerticalLayout {
+        alignment: center;
+        Icono {
+            commands: nivel == "sólida" ? Iconos.check : (nivel == "débil" ? Iconos.triangulo : Iconos.info);
+            lado: 14px;
+            grosor: 2px;
+            tinta: root.tinta;
+        }
+    }
+    Text {
+        text: nivel == "sólida" ? "Sólida" : (nivel == "débil" ? "Débil" : "Placebo");
+        color: root.tinta;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+}
+
+// Encabezado de cada pantalla: nombre de la sección y "Revertir ahora" siempre visible.
+export component Encabezado inherits HorizontalLayout {
+    in property <string> seccion;
+    in property <bool> demo;
+    callback revertir();
+    spacing: 16px;
+    Text {
+        text: seccion;
+        color: Tema.texto3;
+        font-size: 13px;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    if demo: Text {
+        text: "Datos de ejemplo";
+        color: Tema.texto3;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    Boton {
+        texto: "Revertir ahora";
+        icono: Iconos.revertir;
+        alto: 44px;
+        pulsado => {
+            root.revertir();
+        }
+    }
+}

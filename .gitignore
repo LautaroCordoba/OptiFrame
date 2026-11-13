@@ -1,0 +1,24 @@
+# Compilación
+target/
+
+# Datos generados en la PC del usuario: nunca se suben
+backup_optimizacion/
+*.log
+informes/
+capturas/
+informe-*.html
+diagnostico-*.txt
+
+# Configuración y perfiles personales
+*.ini
+*.nip
+
+# Herramientas externas opcionales (no se redistribuyen)
+nvidiaProfileInspector.exe
+
+# Grafo de conocimiento generado por graphify
+graphify-out/
+
+# Notas internas del autor (decisiones, pendientes, pruebas): nunca se suben
+notas-internas/
+.diseno-v3/

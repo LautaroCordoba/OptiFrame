@@ -1,0 +1,39 @@
+// Contador de FPS en vivo, chico: una ventana sin marco, siempre arriba, que no recibe clics
+// (Rust le quita el foco y la hace transparente al mouse). Solo existe con el juego en ventana.
+export component Overlay inherits Window {
+    title: "BroukenFPS overlay";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 104px;
+    height: 30px;
+    in property <string> fps: "--";
+    in property <string> low: "--";
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: #ffffff2e;
+        background: #0A0A09d9;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 8px;
+            alignment: center;
+            Text {
+                text: fps;
+                color: #EFEEEA;
+                font-size: 14px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: low;
+                color: #CBC6FF;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

@@ -1,0 +1,190 @@
+// Barra superior: marca, pestañas de navegación y estado de la sesión.
+import { Tema, Iconos, Icono, Foco, Etiqueta } from "tema.slint";
+import { Estado } from "estado.slint";
+
+component Pestana inherits Rectangle {
+    in property <string> texto;
+    in property <int> destino;
+    property <bool> activo: Estado.pagina == destino;
+
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-action-default => {
+        Estado.pagina = destino;
+    }
+
+    height: 38px;
+    min-width: fila.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 19px;
+    background: activo ? #2B2B29 : (toque.has-hover ? #ffffff0d : transparent);
+    animate background { duration: 120ms; }
+
+    foco := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                Estado.pagina = destino;
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Estado.pagina = destino;
+        }
+    }
+
+    fila := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Text {
+            text: texto;
+            color: activo ? Tema.texto : Tema.texto2;
+            font-size: 13px;
+            font-weight: activo ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+
+    if foco.has-focus: Foco {
+        radio: 19px;
+    }
+}
+
+export component BarraSuperior inherits Rectangle {
+    height: 64px;
+    property <string> sesion: Estado.sesion-activa ? (Estado.juego-abierto ? "EN JUEGO" : "SESIÓN ACTIVA") : "SIN SESIÓN";
+
+    HorizontalLayout {
+        padding-left: 32px;
+        padding-right: 32px;
+        spacing: 16px;
+
+        // Marca.
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                // Tres cuadrados redondeados apilados, como en el diseño.
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    Rectangle {
+                        y: 10px;
+                        width: 20px;
+                        height: 20px;
+                        border-radius: 6px;
+                        background: #ffffff40;
+                    }
+
+                    Rectangle {
+                        x: 6px;
+                        y: 5px;
+                        width: 20px;
+                        height: 20px;
+                        border-radius: 6px;
+                        background: #ffffff8c;
+                    }
+
+                    Rectangle {
+                        x: 12px;
+                        width: 20px;
+                        height: 20px;
+                        border-radius: 6px;
+                        background: #EFEEEA;
+                    }
+                }
+            }
+
+            Text {
+                text: "BroukenFPS";
+                color: Tema.texto;
+                font-size: 19px;
+                font-weight: 600;
+                letter-spacing: -0.4px;
+                vertical-alignment: center;
+            }
+        }
+
+        // Pestañas.
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 46px;
+                width: pestanas.preferred-width + 8px;
+                border-radius: 23px;
+                border-width: 1px;
+                border-color: #ffffff1a;
+                background: #0E0E0DB3;
+                pestanas := HorizontalLayout {
+                    padding: 3px;
+                    spacing: 2px;
+                    alignment: center;
+                    Pestana {
+                        texto: "Sesión";
+                        destino: 0;
+                    }
+
+                    Pestana {
+                        texto: "Diagnóstico";
+                        destino: 1;
+                    }
+
+                    Pestana {
+                        texto: "Historial";
+                        destino: 2;
+                    }
+
+                    Pestana {
+                        texto: "Configuración";
+                        destino: 3;
+                    }
+                }
+            }
+        }
+
+        // Estado de la sesión, con punto y texto (nunca solo color).
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: end;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 30px;
+                    width: etiqueta.preferred-width + 40px;
+                    border-radius: 15px;
+                    border-width: 1px;
+                    border-color: #ffffff24;
+                    background: #0C0C0BB3;
+                    accessible-role: text;
+                    accessible-label: sesion;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 7px;
+                                height: 7px;
+                                border-radius: 3.5px;
+                                background: Estado.sesion-activa ? Tema.ok : Tema.texto3;
+                            }
+                        }
+
+                        etiqueta := Etiqueta {
+                            text: sesion;
+                            vertical-alignment: center;
+                            color: Tema.texto2;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+# Perfil conservador: se usa cuando ningún otro coincide con la ficha de sistema.
+# Solo incluye ajustes con respaldo sólido. Siempre se etiqueta NO VALIDADO y exige
+# confirmación módulo por módulo.
+id=conservador
+nombre=Conservador (hardware sin perfil propio)
+version=1
+
+ini.sombras=0
+ini.efectos=0
+ini.postproceso=0
+ini.vsync=False

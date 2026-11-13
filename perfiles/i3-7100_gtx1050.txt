@@ -1,0 +1,24 @@
+# Perfil inicial. Único perfil VALIDADO en hardware real.
+# Formato: clave=valor. Las condiciones (cond.*) se evalúan contra la ficha de sistema;
+# gana el perfil con más condiciones cumplidas. Los ajustes ini.* usan los id de
+# datos/claves_ini.txt. El límite de FPS no va acá: se le pide al usuario.
+id=i3-7100_gtx1050
+nombre=Core i3-7100 + GeForce GTX 1050
+version=1
+
+cond.cpu_contiene=i3-7100
+cond.gpu_fabricante=nvidia
+cond.gpu_contiene=GTX 1050
+
+energia=alto_rendimiento
+# 6 = sobre lo normal. Con 2 núcleos, "alta" (3) puede quitarle CPU al anticheat.
+prioridad_cpu=6
+nvidia=si
+
+ini.sombras=0
+ini.distancia=0
+ini.texturas=0
+ini.efectos=0
+ini.postproceso=0
+ini.desenfoque=False
+ini.vsync=False
