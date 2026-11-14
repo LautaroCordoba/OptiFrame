@@ -31,7 +31,7 @@ const EXE_JUEGO: &str = "fortniteclient-win64-shipping.exe";
 /// (nombre, id, valor, valor por defecto del driver). Los ID y los valores salen de
 /// `NvApiDriverSettings.h` (repositorio público de NVIDIA); "por defecto" es lo que se importa
 /// al restaurar cuando el perfil no tenía ese ajuste.
-const AJUSTES: [(&str, u32, u32, u32); 3] = [
+const AJUSTES: [(&str, u32, u32, u32); 8] = [
     // PREFERRED_PSTATE_ID: PREFER_MAX = 1; por defecto OPTIMAL_POWER = 5.
     (
         "Power management mode: prefer maximum performance",
@@ -53,6 +53,26 @@ const AJUSTES: [(&str, u32, u32, u32); 3] = [
         0x0841_6747,
         0x6092_5292,
     ),
+    // PRERENDERLIMIT_ID: 1 cuadro pre-renderizado = "Low latency mode: On"; por defecto lo
+    // decide la aplicación (0). Coincide con Reflex en On del .ini del juego (sin Boost ni
+    // Ultra), así el driver y el juego piden lo mismo.
+    (
+        "Low latency mode: On (1 frame pre-renderizado)",
+        0x007B_A09E,
+        1,
+        0,
+    ),
+    // Ajustes del pack "Potato Graphics" que son valores de NVIDIA y se pueden verificar en
+    // `NvApiDriverSettings.h`. Casi todos coinciden con el valor por defecto: se fijan de forma
+    // explícita para que ningún otro perfil global los cambie durante la sesión.
+    // AO_MODE_ID: OFF = 0 (por defecto).
+    ("Ambient Occlusion: off", 0x0066_7329, 0, 0),
+    // AO_MODE_ACTIVE_ID: DISABLED = 0 (por defecto).
+    ("Ambient Occlusion usage: disabled", 0x0066_4339, 0, 0),
+    // PS_TEXFILTER_ANISO_OPTS2_ID: OFF = 0 (por defecto).
+    ("Anisotropic sample optimization: off", 0x00E7_3211, 0, 0),
+    // PS_TEXFILTER_NO_NEG_LODBIAS_ID: OFF = 0 = se permite el sesgo de LOD negativo.
+    ("Negative LOD bias: allow", 0x0019_BB68, 0, 0),
 ];
 
 pub trait GpuVendor {
@@ -369,7 +389,8 @@ mod tests {
         assert_eq!(valor_de(&nuevo, 99), None);
         // El ajuste ajeno del perfil sigue igual.
         assert_eq!(valor_de(&nuevo, 100), Some(7));
-        assert_eq!(nuevo.matches("<ProfileSetting>").count(), 4);
+        // Los nuestros más el ajeno del perfil.
+        assert_eq!(nuevo.matches("<ProfileSetting>").count(), AJUSTES.len() + 1);
     }
 
     #[test]
@@ -391,7 +412,7 @@ mod tests {
         assert_eq!(&nip[..3], &[0xEF, 0xBB, 0xBF]);
         let texto = leer_nip(&nip);
         assert!(texto.contains("<Settings>") && !texto.contains("<Settings />"));
-        assert_eq!(texto.matches("<SettingID>").count(), 3);
+        assert_eq!(texto.matches("<SettingID>").count(), AJUSTES.len());
         assert!(contenido_nip().contains("<SettingID>274197361</SettingID>"));
     }
 
@@ -412,6 +433,8 @@ mod tests {
             (id("Vertical").1, id("Vertical").2),
             (0x00A8_79CF, 138_504_007)
         );
+        assert_eq!((id("Low").1, id("Low").2), (0x007B_A09E, 1));
+        assert_eq!((id("Negative").1, id("Negative").2), (0x0019_BB68, 0));
     }
 
     /// Prueba manual en una PC con NVIDIA y Fortnite cerrado: aplica, comprueba y restaura de

@@ -480,7 +480,9 @@ pub fn armar_plan(
             evidencia: c.evidencia,
         });
     }
-    if cfg.solo_lectura || cfg.completo {
+    // Siempre: durante la sesión el .ini queda en solo lectura para que Fortnite no pise lo
+    // aplicado, y al terminar vuelve a su estado y valores originales.
+    {
         v.push(Cambio {
             modulo: Modulo::Fortnite,
             etiqueta: "Archivo .ini en solo lectura".into(),

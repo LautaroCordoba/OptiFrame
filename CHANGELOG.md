@@ -31,8 +31,11 @@ proyecto usa [SemVer](https://semver.org/lang/es/).
 ### Cambiado
 
 - El módulo de NVIDIA usa la herramienta oficial NVIDIA Profile Inspector, incluida en el programa:
-  parte del perfil de Fortnite que ya trae el driver, cambia solo tres ajustes (modo de
-  energía, filtrado de texturas y V-Sync), comprueba que quedaron y restaura sus valores.
+  parte del perfil de Fortnite que ya trae el driver, cambia ocho ajustes verificados (modo de
+  energía, filtrado de texturas, V-Sync, Low Latency en On —que coincide con Reflex en On del
+  .ini— y los valores del pack Potato Graphics), comprueba que quedaron y restaura sus valores.
+- El .ini del juego queda siempre en solo lectura durante la sesión y vuelve a su estado y
+  valores originales al terminar.
 - Se aplica directo, sin vista previa, con hardware y perfil validados.
 - La comparación A/B de la interfaz pasa a ser automática; la guiada sigue en la consola.
 

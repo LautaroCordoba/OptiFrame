@@ -67,6 +67,8 @@ ETW, pasivo). Al cerrarlo, la sesión queda guardada como un CSV en
   "con" (y con cuántas optimizaciones) o "sin" optimización. Cada sesión guarda qué
   optimizaciones estaban activas y qué parámetros de lanzamiento tenía el launcher de Epic
   (solo los lee; no los cambia). Si dos sesiones difieren en eso, el historial lo avisa.
+- El `.ini` de Fortnite queda en solo lectura durante la sesión, para que el juego no pise lo
+  aplicado, y al terminar vuelve al estado y los valores que tenía antes.
 - **Con y sin optimización:** el historial compara solo las sesiones guardadas, sobre el
   1 % low de la partida. Con una sesión de cada tipo ya muestra una comparación
   orientativa y aclara que todavía no es concluyente. Con 3 o más de cada tipo da un
