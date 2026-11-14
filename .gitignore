@@ -13,9 +13,6 @@ diagnostico-*.txt
 *.ini
 *.nip
 
-# Herramientas externas opcionales (no se redistribuyen)
-nvidiaProfileInspector.exe
-
 # Grafo de conocimiento generado por graphify
 graphify-out/
 

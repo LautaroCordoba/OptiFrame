@@ -10,8 +10,8 @@ use brouken_core::report::{self, FilaCambio};
 use brouken_core::session::{self, Ajuste, Backend, Cambio, Estado, Informe, Modulo, Sesion};
 use brouken_core::sistema::SistemaReal;
 use brouken_core::{
-    admin, backup, cleanup, etw, historial, license, logger, metrics, nvidia, partida, priority,
-    processes, watchdog, VERSION,
+    admin, backup, cleanup, etw, historial, license, logger, metrics, partida, priority, processes,
+    watchdog, VERSION,
 };
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -278,12 +278,6 @@ fn vista_previa(p: &Preparado) {
         .any(|c| c.valor == priority::ALTA.to_string() && c.ajuste == Ajuste::Ifeo)
     {
         adv("Prioridad Alta con 2 núcleos puede quitarle CPU a otros procesos, incluido el anticheat.");
-    }
-    if p.plan.iter().any(|c| c.ajuste == Ajuste::Nvidia) {
-        adv("El perfil de NVIDIA usa datos NO VERIFICADOS:");
-        nvidia::no_verificado()
-            .iter()
-            .for_each(|n| println!("               - {n}"));
     }
     if p.plan
         .iter()

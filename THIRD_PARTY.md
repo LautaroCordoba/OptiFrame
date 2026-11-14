@@ -25,9 +25,12 @@ glutin, fontdb y otras, en su mayoría MIT, Apache-2.0, BSD o Zlib).
 | Íconos de trazo fino (`gui/ui/tema.slint`) | Propios del proyecto | La del proyecto | Dibujados para el diseño de referencia; no provienen de un set de terceros |
 | Tipografía Segoe UI | Microsoft | Viene con Windows | No se redistribuye: se usa la instalada |
 
+## Herramientas incluidas
 
-## Herramientas externas opcionales (no se incluyen)
+| Herramienta | Autor | Licencia | Enlace | Uso |
+| --- | --- | --- | --- | --- |
+| NVIDIA Profile Inspector 3.0.2.1 | Orbmu2k | MIT | https://github.com/Orbmu2k/nvidiaProfileInspector | Ajustar el perfil de Fortnite del driver de NVIDIA (se extrae a la carpeta de datos y se usa sin ventana) |
 
-| Herramienta | Uso |
-| --- | --- |
-| NVIDIA Profile Inspector | Importar el perfil `.nip` |
+El texto completo de la licencia está en `herramientas/nvidiaProfileInspector/LICENSE.txt`.
+Los identificadores de ajustes del driver provienen del archivo público `NvApiDriverSettings.h`
+de NVIDIA (https://github.com/NVIDIA/nvapi, licencia MIT).
