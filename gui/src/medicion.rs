@@ -5,7 +5,7 @@
 //! completa queda guardada en el historial, separada en lobby y partida con el log del juego.
 use crate::{Orden, SESION};
 use brouken_core::partida::{Detector, Fase};
-use brouken_core::{etw, historial, logger, processes};
+use brouken_core::{etw, historial, launcher, logger, processes};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::time::Duration;
@@ -45,6 +45,7 @@ pub fn vigilar(tx: Sender<Orden>) {
         let mut detector = Detector::nuevo();
         let (mut segundo, mut con_optimizacion) = (0u32, SESION.load(Ordering::Relaxed));
         let mut optimizaciones = crate::optimizaciones_activas();
+        let parametros = launcher::parametros_actuales().unwrap_or_default();
         let (mut total, mut ultima_fase) = (0usize, Fase::Carga);
         loop {
             std::thread::sleep(Duration::from_secs(1));
@@ -101,6 +102,7 @@ pub fn vigilar(tx: Sender<Orden>) {
             &sesion,
             Some(con_optimizacion),
             &optimizaciones,
+            &parametros,
         ) {
             Ok(_) => {
                 logger::log(

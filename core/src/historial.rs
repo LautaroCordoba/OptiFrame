@@ -35,6 +35,8 @@ pub struct Prueba {
     pub partidas: usize,
     /// Optimizaciones que estaban en efecto durante la sesión (vacío: ninguna o no se sabe).
     pub optimizaciones: Vec<String>,
+    /// Parámetros de lanzamiento que tenía el launcher de Epic (vacío: ninguno o no se sabe).
+    pub parametros: String,
 }
 
 /// Los números que representan a una sesión: los de la partida; si no se pudo separar el
@@ -100,6 +102,25 @@ pub fn comparar_pruebas(a: &Prueba, b: &Prueba) -> String {
             t.push_str(&format!(" Solo en la segunda: {}.", sb_.join(", ")));
         }
     }
+    if a.parametros != b.parametros {
+        let ver = |p: &str| {
+            if p.is_empty() {
+                "ninguno".to_string()
+            } else {
+                p.to_string()
+            }
+        };
+        t.push_str(&format!(
+            " Parámetros de lanzamiento distintos: la primera tenía {}, la segunda {}.",
+            ver(&a.parametros),
+            ver(&b.parametros)
+        ));
+    } else if !a.parametros.is_empty() {
+        t.push_str(&format!(
+            " Los dos con los mismos parámetros de lanzamiento ({}).",
+            a.parametros
+        ));
+    }
     t
 }
 
@@ -112,7 +133,18 @@ pub fn comparacion(pruebas: &[Prueba]) -> String {
             .filter_map(representativa)
             .collect()
     };
-    crate::compare::comparar_sesiones(&de(false), &de(true))
+    let mut t = crate::compare::comparar_sesiones(&de(false), &de(true));
+    let mut distintos: Vec<&str> = pruebas
+        .iter()
+        .filter(|p| p.con_optimizacion.is_some())
+        .map(|p| p.parametros.as_str())
+        .collect();
+    distintos.sort_unstable();
+    distintos.dedup();
+    if distintos.len() > 1 {
+        t.push_str(" Ojo: no todas las sesiones usaron los mismos parámetros de lanzamiento, así que la diferencia puede deberse a eso.");
+    }
+    t
 }
 
 fn carpeta() -> Res<PathBuf> {
@@ -127,6 +159,7 @@ pub fn guardar(
     muestras: &[(f64, Fase)],
     con_optimizacion: Option<bool>,
     optimizaciones: &[String],
+    parametros: &str,
 ) -> Res<PathBuf> {
     let limpio: String = proceso
         .trim_end_matches(".exe")
@@ -155,6 +188,12 @@ pub fn guardar(
             .map(|o| o.replace([';', '\n'], ","))
             .collect();
         t.push_str(&format!("# optimizaciones={}\n", lista.join(";")));
+    }
+    if !parametros.is_empty() {
+        t.push_str(&format!(
+            "# parametros={}\n",
+            parametros.replace(['\n', '\r'], " ")
+        ));
     }
     t.push_str("FrameTime,Fase\n");
     for (ms, fase) in muestras {
@@ -196,9 +235,14 @@ fn fecha_legible(s: &str) -> String {
 /// Lee un CSV de prueba: las optimizaciones activas (línea `# optimizaciones=a;b`, si está) y
 /// las filas. Sin columna `Fase` (pruebas manuales o viejas) la fase es desconocida. Las filas
 /// ilegibles se saltean.
-fn leer_con_datos(texto: &str) -> (Vec<(f64, Fase)>, Vec<String>) {
+fn leer_con_datos(texto: &str) -> (Vec<(f64, Fase)>, Vec<String>, String) {
     let mut optimizaciones = Vec::new();
+    let mut parametros = String::new();
     let mut cuerpo = texto.lines().filter(|l| {
+        if let Some(p) = l.strip_prefix("# parametros=") {
+            parametros = p.trim().to_string();
+            return false;
+        }
         if let Some(lista) = l.strip_prefix("# optimizaciones=") {
             optimizaciones = lista
                 .split(';')
@@ -216,7 +260,7 @@ fn leer_con_datos(texto: &str) -> (Vec<(f64, Fase)>, Vec<String>) {
             Some((ms.trim().parse().ok()?, Fase::desde_letra(fase)))
         })
         .collect();
-    (muestras, optimizaciones)
+    (muestras, optimizaciones, parametros)
 }
 
 #[cfg(test)]
@@ -274,7 +318,7 @@ pub fn listar(multiplo_pico: f64) -> Res<Vec<Prueba>> {
         .filter_map(|archivo| {
             let nombre = archivo.file_stem()?.to_string_lossy().to_string();
             let (fecha, proceso, con_optimizacion) = partir_nombre(&nombre);
-            let (muestras, optimizaciones) =
+            let (muestras, optimizaciones, parametros) =
                 leer_con_datos(&std::fs::read_to_string(&archivo).ok()?);
             let (todo, lobby, partida, partidas) = analizar(&muestras, multiplo_pico);
             todo.stats.as_ref()?;
@@ -287,6 +331,7 @@ pub fn listar(multiplo_pico: f64) -> Res<Vec<Prueba>> {
                 partida,
                 partidas,
                 optimizaciones,
+                parametros,
                 archivo,
             })
         })
@@ -339,9 +384,11 @@ mod tests {
 
     #[test]
     fn las_optimizaciones_van_en_la_cabecera_del_csv() {
-        let (m, o) =
-            leer_con_datos("# optimizaciones=Sombras (0);Texturas\nFrameTime,Fase\n8,P\n16,L\n");
+        let (m, o, p) = leer_con_datos(
+            "# optimizaciones=Sombras (0);Texturas\n# parametros=-NOSPLASH -HIGH\nFrameTime,Fase\n8,P\n16,L\n",
+        );
         assert_eq!(m.len(), 2);
+        assert_eq!(p, "-NOSPLASH -HIGH");
         assert_eq!(o, vec!["Sombras (0)".to_string(), "Texturas".to_string()]);
         assert!(leer_con_datos("FrameTime,Fase\n8,P\n").1.is_empty());
     }
@@ -370,6 +417,7 @@ mod tests {
             partida: tramo,
             partidas: 1,
             optimizaciones: opt.iter().map(|o| o.to_string()).collect(),
+            parametros: String::new(),
         }
     }
 
@@ -387,6 +435,14 @@ mod tests {
             t.contains("Las dos tenían las mismas 2 optimizaciones"),
             "{t}"
         );
+        let mut otra = con.clone();
+        otra.parametros = "-NOSPLASH".into();
+        let t = comparar_pruebas(&con, &otra);
+        assert!(
+            t.contains("distintos: la primera tenía ninguno, la segunda -NOSPLASH"),
+            "{t}"
+        );
+        assert!(comparacion(&[con, otra]).contains("no todas las sesiones usaron los mismos"));
     }
 
     #[test]

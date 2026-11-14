@@ -612,6 +612,7 @@ fn probar_fps(proceso: &str, segundos: u32) {
             .collect::<Vec<_>>(),
         None,
         &[],
+        "",
     ) {
         Ok(ruta) => ok(&format!("Prueba guardada: {}", ruta.display())),
         Err(e) => error(&e.to_string()),

@@ -58,7 +58,8 @@ ETW, pasivo). Al cerrarlo, la sesión queda guardada como un CSV en
 - Los números grandes de cada fila (FPS, 1 % low, 0,1 % low) son los de la partida; debajo
   se ve cuántas partidas hubo, cuánto duraron, el tiempo de lobby y si la sesión fue
   "con" (y con cuántas optimizaciones) o "sin" optimización. Cada sesión guarda qué
-  optimizaciones estaban activas.
+  optimizaciones estaban activas y qué parámetros de lanzamiento tenía el launcher de Epic
+  (solo los lee; no los cambia). Si dos sesiones difieren en eso, el historial lo avisa.
 - **Con y sin optimización:** el historial compara solo las sesiones guardadas, sobre el
   1 % low de la partida. Con una sesión de cada tipo ya muestra una comparación
   orientativa y aclara que todavía no es concluyente. Con 3 o más de cada tipo da un

@@ -8,9 +8,9 @@
 //! el programa registrado para `com.epicgames.launcher://` y se lo entrega. (Probado y
 //! descartado: pasarle la dirección a `explorer.exe` abre la carpeta Documentos.)
 use crate::error::{AppError, Res};
-use crate::lista_blanca::ancho;
+use crate::lista_blanca::{ancho, carpeta_conocida, verificar_archivo, Acceso};
 use std::ptr::null;
-use windows_sys::Win32::UI::Shell::ShellExecuteW;
+use windows_sys::Win32::UI::Shell::{FOLDERID_LocalAppData, ShellExecuteW};
 
 /// Dirección que le pide al launcher abrir Fortnite sin mostrar su ventana.
 pub const DIRECCION: &str = "com.epicgames.launcher://apps/fn%3A4fe75bbc5a674f4f9b356b5c90567da5%3AFortnite?action=launch&silent=true";
@@ -44,9 +44,65 @@ pub fn abrir_fortnite() -> Res<()> {
     }
 }
 
+/// Parámetros de lanzamiento que el launcher de Epic tiene activados para Fortnite (los de
+/// "Argumentos adicionales de línea de comandos"), normalizados con un espacio entre cada uno.
+/// Solo lee el archivo del launcher; `None` si no hay ninguno o no se pudo leer.
+pub fn parametros_actuales() -> Option<String> {
+    let ruta = carpeta_conocida(&FOLDERID_LocalAppData)
+        .ok()?
+        .join(r"EpicGamesLauncher\Saved\Config\WindowsEditor\GameUserSettings.ini");
+    verificar_archivo(&ruta, Acceso::Leer).ok()?;
+    parametros_de(&texto_de(&std::fs::read(&ruta).ok()?))
+}
+
+/// Texto de un .ini en UTF-8 (con o sin BOM) o UTF-16.
+fn texto_de(bytes: &[u8]) -> String {
+    if bytes.starts_with(&[0xFF, 0xFE]) {
+        let u: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        return String::from_utf16_lossy(&u);
+    }
+    String::from_utf8_lossy(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes)).into_owned()
+}
+
+fn parametros_de(texto: &str) -> Option<String> {
+    let (mut activado, mut args) = (false, String::new());
+    for l in texto.lines() {
+        let Some((clave, valor)) = l.split_once('=') else {
+            continue;
+        };
+        if clave.ends_with(":Fortnite_AdditionalCommandsEnabled") {
+            activado = valor.trim().eq_ignore_ascii_case("true");
+        } else if clave.ends_with(":Fortnite_AdditionalCommands") {
+            args = valor.split_whitespace().collect::<Vec<_>>().join(" ");
+        }
+    }
+    (activado && !args.is_empty()).then_some(args)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lee_los_parametros_solo_si_estan_activados() {
+        let ini = "[Launcher]\nfn:abc:Fortnite_AdditionalCommandsEnabled=True\nfn:abc:Fortnite_AdditionalCommands=-NOSPLASH   -HIGH\nOtro=1\n";
+        assert_eq!(parametros_de(ini).as_deref(), Some("-NOSPLASH -HIGH"));
+        let apagado = ini.replace("=True", "=False");
+        assert_eq!(parametros_de(&apagado), None);
+        assert_eq!(parametros_de("[Launcher]\nOtro=1\n"), None);
+        assert_eq!(texto_de(b"\xEF\xBB\xBFhola"), "hola");
+    }
+
+    /// Prueba manual en una PC con el launcher de Epic: muestra los parámetros activados.
+    /// `cargo test -p brouken-core parametros_reales -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn parametros_reales() {
+        println!("parámetros: {:?}", parametros_actuales());
+    }
 
     #[test]
     fn la_direccion_es_del_protocolo_del_launcher() {

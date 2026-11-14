@@ -15,6 +15,8 @@ proyecto usa [SemVer](https://semver.org/lang/es/).
 - Historial de sesiones en CSV (`core/src/historial.rs`) y comparación automática con y sin
   optimización, con el botón "Jugar sin optimizar" para generar la base.
 - `broukenfps-cli.exe --fps [proceso] [segundos]`.
+- Cada sesión del historial anota los parámetros de lanzamiento del launcher de Epic y avisa
+  cuando dos sesiones comparadas difieren en eso.
 - **Abrir Fortnite** cierra el juego y el launcher de Epic si están abiertos y los abre de cero.
 
 ### Cambiado

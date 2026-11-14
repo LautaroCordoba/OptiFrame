@@ -25,6 +25,10 @@ const REG_ESCRITURA: [&str; 2] = [IFEO_FORTNITE, IFEO_PERF];
 
 /// Único archivo del juego que se modifica: la configuración del usuario.
 pub const SUFIJO_INI: &str = r"\fortnitegame\saved\config\windowsclient\gameusersettings.ini";
+/// Configuración del launcher de Epic: solo lectura, para saber qué parámetros de lanzamiento
+/// tiene activados Fortnite.
+pub const SUFIJO_LAUNCHER: &str =
+    r"\epicgameslauncher\saved\config\windowseditor\gameusersettings.ini";
 /// Log del juego: solo lectura, para separar el lobby de la partida.
 pub const SUFIJO_LOG: &str = r"\fortnitegame\saved\logs\fortnitegame.log";
 /// Carpeta de datos propia (journal, backups, log, informes), junto al ejecutable.
@@ -89,6 +93,7 @@ pub fn verificar_archivo(ruta: &Path, acceso: Acceso) -> Res<()> {
         // Solo lectura: perfiles, manifiestos, el log del juego y la carpeta del programa.
         || (acceso == Acceso::Leer
             && (texto.ends_with(SUFIJO_LOG)
+                || texto.ends_with(SUFIJO_LAUNCHER)
                 || ruta.starts_with(&prog)
                 || dir_epic().is_ok_and(|epic| ruta.starts_with(epic))));
     if permitido {
@@ -376,6 +381,15 @@ mod tests {
         let log = Path::new(r"C:\Users\x\AppData\Local\FortniteGame\Saved\Logs\FortniteGame.log");
         assert!(verificar_archivo(log, Acceso::Leer).is_ok());
         assert!(verificar_archivo(log, Acceso::Escribir).is_err());
+    }
+
+    #[test]
+    fn la_config_del_launcher_se_puede_leer_pero_no_escribir() {
+        let ini = Path::new(
+            r"C:\Users\x\AppData\Local\EpicGamesLauncher\Saved\Config\WindowsEditor\GameUserSettings.ini",
+        );
+        assert!(verificar_archivo(ini, Acceso::Leer).is_ok());
+        assert!(verificar_archivo(ini, Acceso::Escribir).is_err());
     }
 
     #[test]

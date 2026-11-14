@@ -316,12 +316,16 @@ impl Trabajador {
                 } else {
                     p.proceso.as_str()
                 };
-                let etiqueta = match (p.con_optimizacion, p.optimizaciones.len()) {
+                let mut etiqueta = match (p.con_optimizacion, p.optimizaciones.len()) {
                     (Some(true), 0) => " · con optimización".to_string(),
                     (Some(true), n) => format!(" · con {n} optimizaciones"),
                     (Some(false), _) => " · sin optimización".to_string(),
                     (None, _) => String::new(),
                 };
+                let n_param = p.parametros.split_whitespace().count();
+                if n_param > 0 {
+                    etiqueta.push_str(&format!(" · {n_param} parámetros de lanzamiento"));
+                }
                 Some((
                     p.fecha.clone(),
                     format!("{nombre} · {detalle}{etiqueta}"),
