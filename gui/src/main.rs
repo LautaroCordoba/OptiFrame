@@ -209,9 +209,9 @@ impl Trabajador {
                 Err(m) => self.mensaje(m, true),
             },
             Orden::JuegoArranco => self.motor.juego_arranco(),
+            // Al cerrarse el juego la sesión termina sola: todo vuelve a su estado original.
             Orden::JuegoCerro => {
-                let restaurar = self.motor.config().restaurar_al_cerrar_juego;
-                if restaurar {
+                if SESION.load(Ordering::Relaxed) {
                     let fin = self.motor.detener();
                     self.tras_detener(fin);
                 }
@@ -373,7 +373,7 @@ impl Trabajador {
                 let e = app.global::<Estado>();
                 e.set_abriendo(false);
                 if !visto {
-                    e.set_mensaje("Fortnite no se abrió. Abrilo desde el launcher de Epic: las optimizaciones siguen aplicadas.".into());
+                    e.set_mensaje("Fortnite no se abrió. Abrilo desde el launcher de Epic.".into());
                     e.set_mensaje_error(true);
                 }
             });
@@ -382,13 +382,6 @@ impl Trabajador {
 
     /// Abre Fortnite sin aplicar nada: esa sesión queda guardada como "sin optimización".
     fn jugar_sin_optimizar(&mut self) {
-        if SESION.load(Ordering::Relaxed) {
-            return self.mensaje(
-                "Hay una sesión optimizada activa: tocá Detener y restaurar y volvé a probar."
-                    .into(),
-                true,
-            );
-        }
         if processes::juego_o_launcher_abierto() {
             self.mensaje("Cerrando Fortnite y el launcher de Epic…".into(), false);
             let quedan = processes::cerrar_juego_y_launcher();
@@ -400,6 +393,14 @@ impl Trabajador {
                     ),
                     true,
                 );
+            }
+        }
+        // Con una sesión optimizada activa, primero se restaura todo.
+        if SESION.load(Ordering::Relaxed) {
+            let fin = self.motor.detener();
+            self.tras_detener(fin);
+            if SESION.load(Ordering::Relaxed) {
+                return;
             }
         }
         self.abrir_juego();

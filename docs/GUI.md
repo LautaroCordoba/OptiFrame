@@ -32,7 +32,7 @@ pantalla de planes.
 - No hay vista previa: se aplica directo cuando el hardware y el perfil están validados.
   Con hardware o perfil no validado se mantiene el diálogo de confirmación módulo por
   módulo. Lo que cambia está siempre en la lista de optimizaciones.
-- Con el juego abierto el botón pasa a **Detener y restaurar**.
+- Con el juego abierto el botón pasa a **Detener y restaurar**. Al cerrar el juego la sesión termina sola y todo vuelve a su estado original.
 
 ### La lista de optimizaciones
 
@@ -61,7 +61,7 @@ ETW, pasivo). Al cerrarlo, la sesión queda guardada como un CSV en
 - **Con y sin optimización:** el historial compara solo las sesiones guardadas, sobre el
   1 % low de la partida. Hacen falta al menos 3 sesiones de cada tipo y una diferencia
   mayor que la variación entre sesiones; si no, dice "sin diferencia significativa" o
-  cuántas sesiones faltan. El botón **Jugar sin optimizar** abre Fortnite sin aplicar
+  cuántas sesiones faltan. El botón **Jugar sin optimizar** (que restaura antes cualquier sesión activa) abre Fortnite sin aplicar
   nada para generar las sesiones base.
 - **Abrir carpeta** muestra los CSV de las sesiones.
 
