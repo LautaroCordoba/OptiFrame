@@ -28,6 +28,7 @@ export struct Prueba {
     fps: string,
     low: string,
     low01: string,
+    seleccionada: bool,
 }
 
 export struct Dato {
@@ -70,6 +71,9 @@ export global Estado {
     in property <[Prueba]> pruebas;
     // Con y sin optimización, calculado con las sesiones del historial.
     in property <string> comparacion;
+    // Dos sesiones elegidas de la lista, comparadas entre sí.
+    in property <int> elegidas: 0;
+    in property <string> comparacion-elegida;
     // "7 activas · 5 esperando que se abra el juego"
     in property <string> optim-resumen;
     // Se le pidió al launcher abrir Fortnite y todavía no apareció.
@@ -110,4 +114,5 @@ export global Estado {
     callback guardar-overlay(bool);
     callback guardar-medir-sesion(bool);
     callback abrir-pruebas();
+    callback elegir-prueba(int);
 }

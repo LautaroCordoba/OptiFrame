@@ -103,6 +103,18 @@ export component PantallaHistorial inherits VerticalLayout {
         height: 14px;
     }
 
+    // Tocar dos sesiones de la lista las compara entre sí.
+    Text {
+        text: Estado.elegidas == 2 ? Estado.comparacion-elegida : (Estado.elegidas == 1 ? "Elegí otra sesión de la lista para compararla con la marcada." : "Tocá dos sesiones de la lista para compararlas entre sí.");
+        color: Estado.elegidas == 2 ? Tema.texto : Tema.texto3;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+
+    Rectangle {
+        height: 14px;
+    }
+
     HorizontalLayout {
         alignment: start;
         spacing: 10px;
@@ -139,12 +151,19 @@ export component PantallaHistorial inherits VerticalLayout {
         lista := VerticalLayout {
             spacing: 6px;
             alignment: start;
-            for p in Estado.pruebas: Rectangle {
+            for p[i] in Estado.pruebas: Rectangle {
                 height: 58px;
                 border-radius: 16px;
                 border-width: 1px;
-                border-color: #ffffff0f;
-                background: #ffffff06;
+                border-color: p.seleccionada ? #CBC6FF : #ffffff0f;
+                background: p.seleccionada ? #CBC6FF14 : (toque.has-hover ? #ffffff0d : #ffffff06);
+                toque := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Estado.elegir-prueba(i);
+                    }
+                }
+
                 accessible-role: list-item;
                 accessible-label: p.fecha + ": " + p.fps + " FPS, 1% low " + p.low;
                 HorizontalLayout {

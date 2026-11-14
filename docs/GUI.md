@@ -57,12 +57,16 @@ ETW, pasivo). Al cerrarlo, la sesión queda guardada como un CSV en
   log, se mide todo junto y se aclara.
 - Los números grandes de cada fila (FPS, 1 % low, 0,1 % low) son los de la partida; debajo
   se ve cuántas partidas hubo, cuánto duraron, el tiempo de lobby y si la sesión fue
-  "con" o "sin" optimización.
+  "con" (y con cuántas optimizaciones) o "sin" optimización. Cada sesión guarda qué
+  optimizaciones estaban activas.
 - **Con y sin optimización:** el historial compara solo las sesiones guardadas, sobre el
-  1 % low de la partida. Hacen falta al menos 3 sesiones de cada tipo y una diferencia
-  mayor que la variación entre sesiones; si no, dice "sin diferencia significativa" o
-  cuántas sesiones faltan. El botón **Jugar sin optimizar** (que restaura antes cualquier sesión activa) abre Fortnite sin aplicar
-  nada para generar las sesiones base.
+  1 % low de la partida. Con una sesión de cada tipo ya muestra una comparación
+  orientativa y aclara que todavía no es concluyente. Con 3 o más de cada tipo da un
+  veredicto: mejora, empeora o "sin diferencia significativa" (la diferencia tiene que
+  superar la variación entre sesiones). El botón **Jugar sin optimizar** (que restaura antes
+  cualquier sesión activa) abre Fortnite sin aplicar nada para generar las sesiones base.
+- **Comparar dos sesiones entre sí:** tocá dos sesiones de la lista. Se ve el cambio de FPS
+  promedio, 1 % low y 0,1 % low, y qué optimizaciones tenía una y no la otra.
 - **Abrir carpeta** muestra los CSV de las sesiones.
 
 ### Contador de FPS en pantalla

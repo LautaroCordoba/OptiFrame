@@ -178,6 +178,7 @@ pub fn vigilar(multiplo_pico: f64, tx: Sender<Orden>) {
         let mut ultimos: VecDeque<Vec<f64>> = VecDeque::new();
         let (mut segundo, mut con_optimizacion, mut visible) =
             (0u32, SESION.load(Ordering::Relaxed), false);
+        let mut optimizaciones = crate::optimizaciones_activas();
         let (mut total, mut ultima_fase) = (0usize, Fase::Carga);
         loop {
             std::thread::sleep(Duration::from_secs(1));
@@ -187,6 +188,7 @@ pub fn vigilar(multiplo_pico: f64, tx: Sender<Orden>) {
             // Tras unos segundos ya se sabe si la sesión de optimización estaba activa.
             if segundo == 10 {
                 con_optimizacion = SESION.load(Ordering::Relaxed);
+                optimizaciones = crate::optimizaciones_activas();
             }
             if segundo == 60 && total == 0 {
                 logger::log(
@@ -251,7 +253,12 @@ pub fn vigilar(multiplo_pico: f64, tx: Sender<Orden>) {
             );
             continue;
         }
-        match historial::guardar(processes::JUEGO, &sesion, Some(con_optimizacion)) {
+        match historial::guardar(
+            processes::JUEGO,
+            &sesion,
+            Some(con_optimizacion),
+            &optimizaciones,
+        ) {
             Ok(_) => {
                 logger::log(
                     "OK",

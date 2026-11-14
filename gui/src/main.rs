@@ -33,6 +33,13 @@ use ui::*;
 
 /// Hay ajustes aplicados (la ventana pide confirmación para cerrarse y se vigila el juego).
 static SESION: AtomicBool = AtomicBool::new(false);
+/// Nombres de las optimizaciones en efecto en la sesión activa (para anotarlas en el historial).
+static OPTIMIZACIONES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Optimizaciones activas ahora mismo (vacío sin sesión).
+pub fn optimizaciones_activas() -> Vec<String> {
+    OPTIMIZACIONES.lock().map(|v| v.clone()).unwrap_or_default()
+}
 
 fn real() -> Box<dyn Backend> {
     Box::new(SistemaReal)
@@ -60,6 +67,8 @@ enum Orden {
     GuardarOverlay(bool),
     GuardarMedirSesion(bool),
     CargarPruebas,
+    /// Marca o desmarca una sesión de la lista para compararla con otra.
+    ElegirPrueba(usize),
     AbrirPruebas,
 }
 
@@ -163,6 +172,9 @@ struct Trabajador {
     ui: slint::Weak<App>,
     /// Abrir Fortnite en cuanto termine de aplicar.
     abrir_al_aplicar: bool,
+    /// Sesiones del historial tal como se ven en la lista, y las dos elegidas para comparar.
+    pruebas: Vec<historial::Prueba>,
+    elegidas: Vec<usize>,
 }
 
 impl Trabajador {
@@ -222,6 +234,19 @@ impl Trabajador {
                 self.motor.guardar_config();
             }
             Orden::CargarPruebas => self.publicar_pruebas(),
+            Orden::ElegirPrueba(i) => {
+                if i < self.pruebas.len() {
+                    if let Some(pos) = self.elegidas.iter().position(|e| *e == i) {
+                        self.elegidas.remove(pos);
+                    } else {
+                        if self.elegidas.len() == 2 {
+                            self.elegidas.remove(0);
+                        }
+                        self.elegidas.push(i);
+                    }
+                    self.pintar_pruebas();
+                }
+            }
             Orden::AbrirPruebas => {
                 if let Ok(d) = lista_blanca::dir_datos() {
                     let _ = std::process::Command::new("explorer")
@@ -243,62 +268,84 @@ impl Trabajador {
         self.ocupado(false);
     }
 
+    /// Vuelve a leer el historial y lo muestra.
     fn publicar_pruebas(&mut self) {
         let multiplo = self.motor.config().multiplo_pico;
-        let pruebas = historial::listar(multiplo).unwrap_or_default();
-        let comparacion = historial::comparacion(&pruebas);
-        let filas: Vec<_> = pruebas
+        // Solo las sesiones que tienen números que mostrar, en el mismo orden que la lista.
+        self.pruebas = historial::listar(multiplo)
+            .unwrap_or_default()
             .into_iter()
-            .filter_map(|p| {
+            .filter(|p| historial::representativa(p).is_some())
+            .collect();
+        self.elegidas.clear();
+        self.pintar_pruebas();
+    }
+
+    /// Publica la lista, la comparación con y sin optimización y la de las dos elegidas.
+    fn pintar_pruebas(&mut self) {
+        let comparacion = historial::comparacion(&self.pruebas);
+        let elegida = match self.elegidas.as_slice() {
+            [a, b] => historial::comparar_pruebas(&self.pruebas[*a], &self.pruebas[*b]),
+            _ => String::new(),
+        };
+        let cuantas = self.elegidas.len() as i32;
+        let filas: Vec<_> = self
+            .pruebas
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
                 // Los números grandes son los de la partida; si no se pudo separar (o no hubo
                 // partida) son los de toda la sesión.
-                let (principal, detalle) = match &p.partida.stats {
-                    Some(_) => (
-                        &p.partida,
-                        format!(
-                            "{} · lobby {}",
-                            plural(p.partidas, "partida", "partidas", &p.partida),
-                            minutos(p.lobby.segundos)
-                        ),
+                let s = historial::representativa(p)?;
+                let detalle = match &p.partida.stats {
+                    Some(_) => format!(
+                        "{} · lobby {}",
+                        plural(p.partidas, "partida", "partidas", &p.partida),
+                        minutos(p.lobby.segundos)
                     ),
                     None if p.lobby.stats.is_some() => {
-                        (&p.todo, format!("solo lobby, {}", minutos(p.todo.segundos)))
+                        format!("solo lobby, {}", minutos(p.todo.segundos))
                     }
-                    None => (&p.todo, minutos(p.todo.segundos)),
+                    None => minutos(p.todo.segundos),
                 };
-                let s = principal.stats.as_ref()?;
                 let nombre = if p.proceso.starts_with("FortniteClient") {
                     "Fortnite"
                 } else {
                     p.proceso.as_str()
                 };
-                let etiqueta = match p.con_optimizacion {
-                    Some(true) => " · con optimización",
-                    Some(false) => " · sin optimización",
-                    None => "",
+                let etiqueta = match (p.con_optimizacion, p.optimizaciones.len()) {
+                    (Some(true), 0) => " · con optimización".to_string(),
+                    (Some(true), n) => format!(" · con {n} optimizaciones"),
+                    (Some(false), _) => " · sin optimización".to_string(),
+                    (None, _) => String::new(),
                 };
                 Some((
-                    p.fecha,
+                    p.fecha.clone(),
                     format!("{nombre} · {detalle}{etiqueta}"),
                     format!("{:.0}", s.fps_prom),
                     format!("{:.0}", s.low1),
                     format!("{:.0}", s.low01),
+                    self.elegidas.contains(&i),
                 ))
             })
             .collect();
         self.en_ui(move |app| {
-            app.global::<Estado>().set_comparacion(comparacion.into());
+            let e = app.global::<Estado>();
+            e.set_comparacion(comparacion.into());
+            e.set_comparacion_elegida(elegida.into());
+            e.set_elegidas(cuantas);
             let v: Vec<Prueba> = filas
                 .into_iter()
-                .map(|(fecha, info, fps, low, low01)| Prueba {
+                .map(|(fecha, info, fps, low, low01, seleccionada)| Prueba {
                     fecha: fecha.into(),
                     info: info.into(),
                     fps: fps.into(),
                     low: low.into(),
                     low01: low01.into(),
+                    seleccionada,
                 })
                 .collect();
-            app.global::<Estado>().set_pruebas(modelo(v));
+            e.set_pruebas(modelo(v));
         });
     }
 
@@ -463,6 +510,14 @@ impl Trabajador {
         match self.motor.aplicar(&modulos) {
             Ok(inicio) => {
                 SESION.store(true, Ordering::Relaxed);
+                if let Ok(mut v) = OPTIMIZACIONES.lock() {
+                    *v = inicio
+                        .optimizaciones
+                        .iter()
+                        .filter(|o| matches!(o.fase, motor::Fase::Aplicada | motor::Fase::YaEstaba))
+                        .map(|o| o.nombre.clone())
+                        .collect();
+                }
                 self.en_ui(move |app| {
                     let e = app.global::<Estado>();
                     e.set_vigia(inicio.vigia);
@@ -499,6 +554,9 @@ impl Trabajador {
             );
         }
         SESION.store(false, Ordering::Relaxed);
+        if let Ok(mut v) = OPTIMIZACIONES.lock() {
+            v.clear();
+        }
         let mut texto = match fin.restaurados {
             0 => "No había nada que restaurar: el sistema está en su estado original.".to_string(),
             n => format!("Se restauró el estado original ({n} ajustes)."),
@@ -705,6 +763,12 @@ fn main() {
     e.set_ascii_manos(ascii::manos(0, false).into());
     animacion::iniciar(app.as_weak());
     e.on_abrir_pruebas(enviar(|| Orden::AbrirPruebas));
+    e.on_elegir_prueba({
+        let tx = tx.clone();
+        move |i| {
+            let _ = tx.send(Orden::ElegirPrueba(i as usize));
+        }
+    });
     let _ = tx.send(Orden::CargarPruebas);
     e.on_guardar_medir_sesion({
         let tx = tx.clone();
@@ -782,6 +846,8 @@ fn main() {
         motor,
         ui: app.as_weak(),
         abrir_al_aplicar: false,
+        pruebas: Vec::new(),
+        elegidas: Vec::new(),
     };
     std::thread::spawn(move || trabajar(rx, trabajador));
     if !demo {

@@ -195,19 +195,33 @@ impl Comparacion {
 }
 
 /// Comparación automática entre sesiones guardadas del historial: el 1 % low de las sesiones
-/// sin optimizar contra las optimizadas. Mismas reglas que `Comparacion::veredicto`: mínimo
-/// `CORRIDAS_MIN` sesiones por condición y diferencia mayor que 2 desvíos y que el 3 % de la
-/// base. Siempre informa cuántas sesiones hay de cada una y su variación.
+/// sin optimizar contra las optimizadas. Con al menos `CORRIDAS_MIN` sesiones de cada tipo se
+/// aplican las reglas de `Comparacion::veredicto` (diferencia mayor que 2 desvíos y que el
+/// 3 % de la base). Con menos, la comparación es orientativa y lo dice: con una sola sesión no
+/// se puede medir la variación. Siempre informa cuántas sesiones hay de cada una.
 pub fn comparar_sesiones(base: &[&Stats], opt: &[&Stats]) -> String {
-    if base.len() < CORRIDAS_MIN || opt.len() < CORRIDAS_MIN {
+    if base.is_empty() || opt.is_empty() {
         return format!(
-            "Hay {} sesiones con optimización y {} sin optimizar. Hacen falta al menos {CORRIDAS_MIN} de cada una para comparar.",
+            "Hay {} sesiones con optimización y {} sin optimizar. Jugá al menos una de cada una para comparar.",
             opt.len(),
             base.len()
         );
     }
     let low1 = |v: &[&Stats]| medida(&v.iter().map(|s| s.low1).collect::<Vec<_>>());
     let (b, o) = (low1(base), low1(opt));
+    let delta = o.media - b.media;
+    let pct = delta / b.media * 100.0;
+    if base.len() < CORRIDAS_MIN || opt.len() < CORRIDAS_MIN {
+        let sentido = if delta >= 0.0 { "más" } else { "menos" };
+        return format!(
+            "Comparación orientativa ({} con optimización, {} sin): 1 % low de {:.0} FPS con optimización contra {:.0} FPS sin optimizar, {:.1} % {sentido}. Con menos de {CORRIDAS_MIN} sesiones de cada tipo no se puede medir la variación, así que todavía no es concluyente.",
+            opt.len(),
+            base.len(),
+            o.media,
+            b.media,
+            pct.abs()
+        );
+    }
     let detalle = format!(
         "1 % low: {:.0} ± {:.0} FPS con optimización ({} sesiones) y {:.0} ± {:.0} FPS sin optimizar ({} sesiones)",
         o.media,
@@ -217,8 +231,6 @@ pub fn comparar_sesiones(base: &[&Stats], opt: &[&Stats]) -> String {
         b.desvio,
         base.len()
     );
-    let delta = o.media - b.media;
-    let pct = delta / b.media * 100.0;
     if delta.abs() <= 2.0 * b.desvio.max(o.desvio) || delta.abs() <= 0.03 * b.media {
         format!("Sin diferencia significativa: la diferencia está dentro de la variación entre sesiones. {detalle}.")
     } else if delta > 0.0 {
@@ -257,13 +269,29 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn sesiones_sin_datos_suficientes_dicen_cuantas_hay() {
-        let (a, b) = (sesion(60.0), sesion(50.0));
-        let t = comparar_sesiones(&[&b, &b], &[&a, &a, &a]);
+    fn sin_una_de_las_dos_condiciones_dice_cuantas_hay() {
+        let a = sesion(60.0);
+        let t = comparar_sesiones(&[], &[&a, &a, &a]);
         assert!(
-            t.contains("3 sesiones con optimización y 2 sin optimizar"),
+            t.contains("3 sesiones con optimización y 0 sin optimizar"),
             "{t}"
         );
+    }
+
+    #[test]
+    fn con_una_sesion_de_cada_tipo_es_orientativa() {
+        let (con, sin) = (sesion(66.0), sesion(60.0));
+        let t = comparar_sesiones(&[&sin], &[&con]);
+        assert!(
+            t.starts_with("Comparación orientativa (1 con optimización, 1 sin)"),
+            "{t}"
+        );
+        assert!(
+            t.contains("10.0 % más") && t.contains("no es concluyente"),
+            "{t}"
+        );
+        let t = comparar_sesiones(&[&con], &[&sin]);
+        assert!(t.contains("9.1 % menos"), "{t}");
     }
 
     #[test]
