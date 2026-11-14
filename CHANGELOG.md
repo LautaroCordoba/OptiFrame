@@ -15,6 +15,11 @@ proyecto usa [SemVer](https://semver.org/lang/es/).
 - Historial de sesiones en CSV (`core/src/historial.rs`) y comparación automática con y sin
   optimización, con el botón "Jugar sin optimizar" para generar la base.
 - `broukenfps-cli.exe --fps [proceso] [segundos]`.
+- Nueva optimización: Fortnite usa la GPU de alto rendimiento en la configuración de gráficos
+  de Windows (preferencia por aplicación, solo en tu usuario). Se aplica al abrir el juego y se
+  revierte al cerrar la sesión; con una sola GPU no cambia nada.
+- Diagnóstico avisa si la planificación de GPU acelerada por hardware está apagada (activarla
+  exige reiniciar, así que el programa no la cambia).
 - Cada sesión del historial anota los parámetros de lanzamiento del launcher de Epic y avisa
   cuando dos sesiones comparadas difieren en eso.
 - **Abrir Fortnite** cierra el juego y el launcher de Epic si están abiertos y los abre de cero.

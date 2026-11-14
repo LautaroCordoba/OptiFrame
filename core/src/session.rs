@@ -32,6 +32,9 @@ pub enum Ajuste {
     IniSoloLectura { ruta: String },
     /// Perfil de NVIDIA importado con Profile Inspector.
     Nvidia,
+    /// Preferencia de GPU de Windows para el ejecutable del juego (`GpuPreference=2;` = alto
+    /// rendimiento).
+    GpuApp { exe: String },
 }
 
 impl Ajuste {
@@ -55,6 +58,7 @@ impl Ajuste {
             } => ["ini".into(), ruta.clone(), seccion.clone(), clave.clone()],
             Ajuste::IniSoloLectura { ruta } => ["ro".into(), ruta.clone(), v(), v()],
             Ajuste::Nvidia => ["nvidia".into(), v(), v(), v()],
+            Ajuste::GpuApp { exe } => ["gpuapp".into(), exe.clone(), v(), v()],
         }
     }
 
@@ -74,6 +78,7 @@ impl Ajuste {
             },
             Some("ro") => Ajuste::IniSoloLectura { ruta: c[1].clone() },
             Some("nvidia") => Ajuste::Nvidia,
+            Some("gpuapp") => Ajuste::GpuApp { exe: c[1].clone() },
             _ => return Err(malo()),
         })
     }

@@ -9,8 +9,8 @@ use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteKeyExW, RegDeleteValueW, RegOpenKeyExW,
-    RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE,
-    KEY_SET_VALUE, KEY_WOW64_64KEY, REG_DWORD,
+    RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+    HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_SET_VALUE, KEY_WOW64_64KEY, REG_DWORD, REG_SZ,
 };
 use windows_sys::Win32::UI::Shell::SHGetKnownFolderPath;
 
@@ -22,6 +22,11 @@ pub const REG_CPU: &str = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
 pub const REG_GPU: &str =
     r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
 const REG_ESCRITURA: [&str; 2] = [IFEO_FORTNITE, IFEO_PERF];
+/// Planificación de GPU acelerada por hardware (solo lectura: `HwSchMode`, 2 = activada).
+pub const REG_GRAFICOS: &str = r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers";
+/// Preferencia de GPU por aplicación de Windows (HKCU). Solo se toca el valor cuyo nombre es la
+/// ruta del ejecutable del juego.
+pub const REG_USUARIO_GPU: &str = r"Software\Microsoft\DirectX\UserGpuPreferences";
 
 /// Único archivo del juego que se modifica: la configuración del usuario.
 pub const SUFIJO_INI: &str = r"\fortnitegame\saved\config\windowsclient\gameusersettings.ini";
@@ -148,7 +153,7 @@ pub fn carpeta_conocida(id: &GUID) -> Res<PathBuf> {
     Ok(PathBuf::from(texto))
 }
 
-// ---------------------------------------------------------------- registro (solo HKLM)
+// ---------------------------------------------------------------- registro (HKLM y una clave de HKCU)
 
 struct Clave(HKEY);
 impl Drop for Clave {
@@ -162,6 +167,7 @@ fn permitido(sub: &str, acceso: Acceso) -> Res<()> {
     let escritura = REG_ESCRITURA.iter().any(|c| c.eq_ignore_ascii_case(sub));
     let lectura = escritura
         || sub.eq_ignore_ascii_case(REG_CPU)
+        || sub.eq_ignore_ascii_case(REG_GRAFICOS)
         || sub
             .to_ascii_lowercase()
             .starts_with(&REG_GPU.to_ascii_lowercase());
@@ -173,11 +179,15 @@ fn permitido(sub: &str, acceso: Acceso) -> Res<()> {
 }
 
 fn abrir(sub: &str, derechos: u32) -> Res<Option<Clave>> {
+    abrir_en(HKEY_LOCAL_MACHINE, sub, derechos)
+}
+
+fn abrir_en(raiz: HKEY, sub: &str, derechos: u32) -> Res<Option<Clave>> {
     let mut h: HKEY = null_mut();
     // SAFETY: punteros válidos durante la llamada.
     let r = unsafe {
         RegOpenKeyExW(
-            HKEY_LOCAL_MACHINE,
+            raiz,
             ancho(sub).as_ptr(),
             0,
             derechos | KEY_WOW64_64KEY,
@@ -297,6 +307,137 @@ pub fn reg_escribir_dword(sub: &str, valor: &str, dato: u32) -> Res<()> {
     Ok(())
 }
 
+/// Solo el ejecutable del juego, con ruta absoluta y sin ".." ni comillas.
+fn exe_de_gpu_permitido(exe: &str) -> Res<()> {
+    let minus = exe.to_lowercase();
+    if minus.ends_with(r"\fortniteclient-win64-shipping.exe")
+        && Path::new(exe).is_absolute()
+        && !minus.contains("..")
+        && !exe.contains('"')
+    {
+        Ok(())
+    } else {
+        Err(AppError::NoPermitido(format!(
+            "preferencia de GPU para {exe}"
+        )))
+    }
+}
+
+/// Preferencia de GPU de Windows para el ejecutable del juego (por ejemplo `GpuPreference=2;`).
+/// `None` si no hay ninguna.
+pub fn gpu_app_leer(exe: &str) -> Res<Option<String>> {
+    exe_de_gpu_permitido(exe)?;
+    let Some(k) = abrir_en(HKEY_CURRENT_USER, REG_USUARIO_GPU, KEY_QUERY_VALUE)? else {
+        return Ok(None);
+    };
+    let nombre = ancho(exe);
+    let mut tam = 0u32;
+    // SAFETY: la primera llamada solo consulta el tamaño.
+    let r = unsafe {
+        RegQueryValueExW(
+            k.0,
+            nombre.as_ptr(),
+            null(),
+            null_mut(),
+            null_mut(),
+            &mut tam,
+        )
+    };
+    if r == ERROR_FILE_NOT_FOUND {
+        return Ok(None);
+    }
+    if r != ERROR_SUCCESS {
+        return Err(AppError::Win32 {
+            api: "RegQueryValueExW",
+            codigo: r,
+        });
+    }
+    let mut buf = vec![0u8; tam as usize];
+    // SAFETY: `buf` tiene `tam` bytes.
+    let r = unsafe {
+        RegQueryValueExW(
+            k.0,
+            nombre.as_ptr(),
+            null(),
+            null_mut(),
+            buf.as_mut_ptr(),
+            &mut tam,
+        )
+    };
+    if r != ERROR_SUCCESS {
+        return Err(AppError::Win32 {
+            api: "RegQueryValueExW",
+            codigo: r,
+        });
+    }
+    buf.truncate(tam as usize);
+    let u: Vec<u16> = buf
+        .chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    Ok(Some(de_ancho(&u).trim().to_string()))
+}
+
+/// Fija (o con `None` borra) la preferencia de GPU del ejecutable del juego.
+pub fn gpu_app_escribir(exe: &str, valor: Option<&str>) -> Res<()> {
+    exe_de_gpu_permitido(exe)?;
+    let Some(valor) = valor else {
+        let Some(k) = abrir_en(HKEY_CURRENT_USER, REG_USUARIO_GPU, KEY_SET_VALUE)? else {
+            return Ok(());
+        };
+        // SAFETY: handle y nombre válidos.
+        let r = unsafe { RegDeleteValueW(k.0, ancho(exe).as_ptr()) };
+        return match r {
+            ERROR_SUCCESS | ERROR_FILE_NOT_FOUND => Ok(()),
+            codigo => Err(AppError::Win32 {
+                api: "RegDeleteValueW",
+                codigo,
+            }),
+        };
+    };
+    let mut h: HKEY = null_mut();
+    // SAFETY: punteros válidos durante la llamada.
+    let r = unsafe {
+        RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            ancho(REG_USUARIO_GPU).as_ptr(),
+            0,
+            null(),
+            0,
+            KEY_SET_VALUE,
+            null(),
+            &mut h,
+            null_mut(),
+        )
+    };
+    if r != ERROR_SUCCESS {
+        return Err(AppError::Win32 {
+            api: "RegCreateKeyExW",
+            codigo: r,
+        });
+    }
+    let k = Clave(h);
+    let datos: Vec<u8> = ancho(valor).iter().flat_map(|u| u.to_le_bytes()).collect();
+    // SAFETY: `datos` vive durante la llamada.
+    let r = unsafe {
+        RegSetValueExW(
+            k.0,
+            ancho(exe).as_ptr(),
+            0,
+            REG_SZ,
+            datos.as_ptr(),
+            datos.len() as u32,
+        )
+    };
+    if r != ERROR_SUCCESS {
+        return Err(AppError::Win32 {
+            api: "RegSetValueExW",
+            codigo: r,
+        });
+    }
+    Ok(())
+}
+
 /// Borra un valor. No es error que no exista.
 pub fn reg_borrar_valor(sub: &str, valor: &str) -> Res<()> {
     permitido(sub, Acceso::Escribir)?;
@@ -390,6 +531,37 @@ mod tests {
         );
         assert!(verificar_archivo(ini, Acceso::Leer).is_ok());
         assert!(verificar_archivo(ini, Acceso::Escribir).is_err());
+    }
+
+    #[test]
+    fn la_preferencia_de_gpu_solo_vale_para_el_exe_del_juego() {
+        let bueno =
+            r"C:\Juegos\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe";
+        assert!(exe_de_gpu_permitido(bueno).is_ok());
+        assert!(exe_de_gpu_permitido(r"C:\Windows\System32\cmd.exe").is_err());
+        assert!(exe_de_gpu_permitido(r"..\FortniteClient-Win64-Shipping.exe").is_err());
+        assert!(exe_de_gpu_permitido(r"C:\a\..\b\FortniteClient-Win64-Shipping.exe").is_err());
+        assert!(exe_de_gpu_permitido("FortniteClient-Win64-Shipping.exe").is_err());
+    }
+
+    /// Prueba manual: escribe y borra de verdad la preferencia de GPU del juego en HKCU.
+    /// `cargo test -p brouken-core preferencia_gpu_real -- --ignored`.
+    #[test]
+    #[ignore]
+    fn preferencia_gpu_real() {
+        let carpeta = crate::hardware::carpeta_fortnite().unwrap().unwrap();
+        let exe = carpeta
+            .join(r"FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe")
+            .to_string_lossy()
+            .into_owned();
+        let antes = gpu_app_leer(&exe).unwrap();
+        gpu_app_escribir(&exe, Some("GpuPreference=2;")).unwrap();
+        assert_eq!(
+            gpu_app_leer(&exe).unwrap().as_deref(),
+            Some("GpuPreference=2;")
+        );
+        gpu_app_escribir(&exe, antes.as_deref()).unwrap();
+        assert_eq!(gpu_app_leer(&exe).unwrap(), antes);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Backend real de la sesión: traduce cada `Ajuste` a su módulo de sistema.
 use crate::error::{AppError, Res};
 use crate::session::{Ajuste, Backend};
-use crate::{fortnite_ini, nvidia, power, priority, processes};
+use crate::{fortnite_ini, lista_blanca, nvidia, power, priority, processes};
 use std::path::Path;
 
 pub struct SistemaReal;
@@ -42,6 +42,7 @@ impl Backend for SistemaReal {
                 .to_string(),
             ),
             Ajuste::Nvidia => Some(if nvidia::aplicado()? { "1" } else { "0" }.to_string()),
+            Ajuste::GpuApp { exe } => lista_blanca::gpu_app_leer(exe)?,
         })
     }
 
@@ -73,6 +74,7 @@ impl Backend for SistemaReal {
                 Some("1") => nvidia::aplicar(),
                 _ => nvidia::restaurar(),
             },
+            Ajuste::GpuApp { exe } => lista_blanca::gpu_app_escribir(exe, valor),
         }
     }
 }

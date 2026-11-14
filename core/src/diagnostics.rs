@@ -24,6 +24,17 @@ pub struct Estado<'a> {
     pub usuario_elevado_distinto: bool,
     pub pesados: &'a [Pesado],
     pub ram_libre_mb: u64,
+    /// Planificación de GPU acelerada por hardware: `Some(true)` activada, `Some(false)`
+    /// apagada, `None` si no se puede saber (Windows viejo o sin la clave).
+    pub hags: Option<bool>,
+}
+
+/// Estado de la planificación de GPU acelerada por hardware (solo lectura de `HwSchMode`).
+pub fn hags_activo() -> Option<bool> {
+    crate::lista_blanca::reg_leer_dword(crate::lista_blanca::REG_GRAFICOS, "HwSchMode")
+        .ok()
+        .flatten()
+        .map(|m| m == 2)
 }
 
 pub fn analizar(f: &Ficha, e: &Estado) -> Vec<Aviso> {
@@ -77,6 +88,16 @@ pub fn analizar(f: &Ficha, e: &Estado) -> Vec<Aviso> {
                 "Poca memoria ({} MB): cerrá programas antes de jugar.",
                 f.ram_mb
             ),
+        );
+    }
+    if e.hags == Some(false) {
+        aviso(
+            Info,
+            "La planificación de GPU acelerada por hardware está apagada. Si tu tarjeta la \
+             admite, activala en Configuración de Windows > Sistema > Pantalla > Gráficos y \
+             reiniciá la PC: puede mejorar la fluidez. Hay que medirlo, y el programa no la \
+             cambia porque exige reiniciar."
+                .into(),
         );
     }
     if e.ram_libre_mb > 0 && e.ram_libre_mb < 2000 {
@@ -150,6 +171,7 @@ mod tests {
             usuario_elevado_distinto: false,
             pesados: &[],
             ram_libre_mb: 4000,
+            hags: None,
         }
     }
 

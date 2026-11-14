@@ -449,6 +449,22 @@ pub fn armar_plan(
             omitidos.push("Procesos en segundo plano: no incluido en tu plan".into());
         }
     }
+    // Windows: que Fortnite use la GPU de alto rendimiento (importa con GPU integrada y dedicada;
+    // con una sola no cambia nada). Efecto al abrir el juego; se revierte al cerrar la sesión.
+    if let Ok(Some(carpeta)) = crate::hardware::carpeta_fortnite() {
+        let exe = carpeta.join(r"FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe");
+        if exe.is_file() {
+            v.push(Cambio {
+                modulo: Modulo::Fortnite,
+                etiqueta: "Fortnite con la GPU de alto rendimiento (Windows)".into(),
+                ajuste: Ajuste::GpuApp {
+                    exe: exe.to_string_lossy().into_owned(),
+                },
+                valor: "GpuPreference=2;".into(),
+                evidencia: Evidencia::Debil,
+            });
+        }
+    }
     // El perfil de NVIDIA suma cerca de un minuto al abrir y al cerrar el juego: solo si el
     // usuario lo activa (ni siquiera el modo completo lo fuerza).
     if perfil.nvidia && cfg.nvidia {

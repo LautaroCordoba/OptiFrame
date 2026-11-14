@@ -528,6 +528,7 @@ fn diagnostico() {
         usuario_elevado_distinto: admin::usuario_elevado_distinto(),
         pesados: &pesados,
         ram_libre_mb: hardware::memoria().1,
+        hags: diagnostics::hags_activo(),
     };
     println!("\nAvisos:");
     for a in diagnostics::analizar(&ficha, &estado) {

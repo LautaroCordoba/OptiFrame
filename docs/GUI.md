@@ -14,7 +14,7 @@ activa, en juego):
 | Pestaña | Qué hace |
 | --- | --- |
 | Sesión | Las manos ASCII, el botón **Abrir Fortnite** y la lista de optimizaciones en un panel lateral |
-| Diagnóstico | Ficha del equipo y avisos del análisis |
+| Diagnóstico | Ficha del equipo y avisos del análisis (incluida la aceleración por hardware de la GPU de Windows) |
 | Historial | Sesiones medidas, y comparación con y sin optimización |
 | Configuración | Minimizar sola, medición automática de cada sesión y perfil de NVIDIA (apagado por defecto) |
 

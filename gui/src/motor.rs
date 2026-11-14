@@ -89,7 +89,9 @@ fn efecto_de(a: &Ajuste) -> Efecto {
         Ajuste::PlanEnergia | Ajuste::Proceso { .. } | Ajuste::IniSoloLectura { .. } => {
             Efecto::Inmediato
         }
-        Ajuste::Ifeo | Ajuste::Ini { .. } | Ajuste::Nvidia => Efecto::AlAbrirJuego,
+        Ajuste::Ifeo | Ajuste::Ini { .. } | Ajuste::Nvidia | Ajuste::GpuApp { .. } => {
+            Efecto::AlAbrirJuego
+        }
     }
 }
 
@@ -243,6 +245,12 @@ pub fn legible(c: &Cambio, valor: Option<&str>) -> String {
         Ajuste::IniSoloLectura { .. } | Ajuste::Nvidia => {
             if v == "1" { "Activado" } else { "Desactivado" }.into()
         }
+        Ajuste::GpuApp { .. } => if v.contains("GpuPreference=2") {
+            "Alto rendimiento"
+        } else {
+            v
+        }
+        .into(),
         Ajuste::Ini { .. } => match v {
             "True" => "Activado".into(),
             "False" => "Desactivado".into(),
@@ -430,6 +438,7 @@ impl Motor for MotorReal {
             usuario_elevado_distinto: admin::usuario_elevado_distinto(),
             pesados: &pesados,
             ram_libre_mb: hardware::memoria().1,
+            hags: diagnostics::hags_activo(),
         };
         let mut descartados = Vec::new();
         let perfiles = profiles::disponibles(&mut descartados).map_err(|e| e.to_string())?;
