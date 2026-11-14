@@ -209,7 +209,10 @@ fn preparar(app: &App) -> Option<Preparado> {
         }
     };
     avisos.iter().for_each(|a| adv(a));
-    let perfil = profiles::elegir(&perfiles, &ficha, app.cfg.perfil.as_deref())?.clone();
+    let mut perfil = profiles::elegir(&perfiles, &ficha, app.cfg.perfil.as_deref())?.clone();
+    let mut cfg = app.cfg.clone();
+    let pruebas = historial::listar(cfg.multiplo_pico).unwrap_or_default();
+    profiles::completar(&mut perfil, &mut cfg, &ficha, &pruebas);
     let claves = match fortnite_ini::claves_conocidas() {
         Ok(c) => c,
         Err(e) => {
@@ -220,7 +223,7 @@ fn preparar(app: &App) -> Option<Preparado> {
     let mut omitidos = Vec::new();
     let plan = profiles::armar_plan(
         &perfil,
-        &app.cfg,
+        &cfg,
         license::plan_actual(),
         &ruta_ini,
         &ini,

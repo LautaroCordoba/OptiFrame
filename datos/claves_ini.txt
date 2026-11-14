@@ -17,3 +17,6 @@ resolucion3d|ScalabilityGroups|sg.ResolutionQuality|entero:10..100|debil|Resoluc
 desenfoque|/Script/FortniteGame.FortGameUserSettings|bMotionBlur|bool|debil|Desenfoque de movimiento
 vsync|/Script/FortniteGame.FortGameUserSettings|bUseVSync|bool|solida|Sincronización vertical
 limite_fps|/Script/FortniteGame.FortGameUserSettings|FrameRateLimit|decimal6:30..500|solida|Límite de FPS
+reflex|/Script/FortniteGame.FortGameUserSettings|LowInputLatencyModeIsEnabled|bool|debil|NVIDIA Reflex (On)
+reflex_boost|/Script/FortniteGame.FortGameUserSettings|LatencyTweak2|entero:0..1|debil|NVIDIA Reflex Boost (0 = solo On)
+resolucion_dinamica|/Script/FortniteGame.FortGameUserSettings|bUseDynamicResolution|bool|debil|Resolución dinámica (False = fija)

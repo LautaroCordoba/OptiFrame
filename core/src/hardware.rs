@@ -77,6 +77,8 @@ pub struct Ficha {
     pub disco_juego: Disco,
     pub windows: String,
     pub plan_energia: String,
+    /// Frecuencia de actualización del monitor principal en Hz (0 = no determinada).
+    pub hz: u32,
 }
 
 impl Ficha {
@@ -103,6 +105,7 @@ impl Ficha {
                 .unwrap_or(Disco::NoDeterminado),
             windows: version_windows(),
             plan_energia: power::plan_activo().unwrap_or_default(),
+            hz: frecuencia_pantalla(),
         }
     }
 
@@ -356,6 +359,29 @@ fn json_texto(json: &str, clave: &str) -> Option<String> {
     }
 }
 
+/// Frecuencia de actualización del monitor principal, en Hz. 0 si no se pudo leer.
+fn frecuencia_pantalla() -> u32 {
+    use windows_sys::Win32::Graphics::Gdi::{
+        EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS,
+    };
+    // SAFETY: DEVMODEW es un struct plano; `dmSize` se completa antes de la llamada.
+    let hz = unsafe {
+        let mut dm: DEVMODEW = std::mem::zeroed();
+        dm.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+        if EnumDisplaySettingsW(std::ptr::null(), ENUM_CURRENT_SETTINGS, &mut dm) != 0 {
+            dm.dmDisplayFrequency
+        } else {
+            0
+        }
+    };
+    // 0 y 1 significan "frecuencia por defecto del hardware": no es un dato.
+    if hz > 1 {
+        hz
+    } else {
+        0
+    }
+}
+
 /// Carpeta de instalación de Fortnite según un manifiesto del Epic Games Launcher.
 pub fn instalacion_en_manifiesto(json: &str) -> Option<PathBuf> {
     (json_texto(json, "AppName")? == "Fortnite")
@@ -464,6 +490,7 @@ pub(crate) mod tests {
             disco_juego: Disco::Hdd,
             windows: "Windows 10 (10.0.19045)".into(),
             plan_energia: "381b4222-f694-41f0-9685-ff5bb260df2e".into(),
+            hz: 60,
         }
     }
 
@@ -481,6 +508,7 @@ pub(crate) mod tests {
             disco_juego: Disco::NoDeterminado,
             windows: "Windows 11 (10.0.26100)".into(),
             plan_energia: String::new(),
+            hz: 0,
         }
     }
 

@@ -124,6 +124,32 @@ pub fn comparar_pruebas(a: &Prueba, b: &Prueba) -> String {
     t
 }
 
+/// Límite de FPS recomendado según las sesiones medidas: un poco por debajo del promedio que
+/// la PC sostiene en partida (95 %, en múltiplos de 5), nunca menos de 60 ni más del doble de
+/// los Hz del monitor. Necesita al menos 3 sesiones con partida. Las sesiones que ya jugaron
+/// con un límite puesto por el programa no cuentan: si no, cada sesión bajaría el tope un
+/// poco más. `None` si faltan datos o si la PC no sostiene ni 60 FPS.
+pub fn limite_sugerido(pruebas: &[Prueba], hz: u32) -> Option<u32> {
+    let fps: Vec<f64> = pruebas
+        .iter()
+        .filter(|p| {
+            !p.optimizaciones
+                .iter()
+                .any(|o| o.starts_with("Límite de FPS"))
+        })
+        .filter_map(|p| p.partida.stats.as_ref().map(|s| s.fps_prom))
+        .collect();
+    if fps.len() < 3 {
+        return None;
+    }
+    let media = fps.iter().sum::<f64>() / fps.len() as f64;
+    let tope = (media * 0.95 / 5.0).floor() as u32 * 5;
+    if tope < 60 {
+        return None;
+    }
+    Some(if hz > 1 { tope.min(hz * 2) } else { tope })
+}
+
 /// Comparación automática con y sin optimización entre las sesiones guardadas.
 pub fn comparacion(pruebas: &[Prueba]) -> String {
     let de = |con: bool| -> Vec<&Stats> {
@@ -419,6 +445,28 @@ mod tests {
             optimizaciones: opt.iter().map(|o| o.to_string()).collect(),
             parametros: String::new(),
         }
+    }
+
+    #[test]
+    fn el_limite_sale_de_las_sesiones_sin_limite_previo() {
+        let s = |fps: f64| prueba("2026-11-13 20:00:00", fps, 50.0, &[]);
+        // Con menos de 3 sesiones no se propone nada.
+        assert_eq!(limite_sugerido(&[s(100.0), s(100.0)], 144), None);
+        // 95 % del promedio, en múltiplos de 5.
+        assert_eq!(
+            limite_sugerido(&[s(100.0), s(104.0), s(96.0)], 144),
+            Some(95)
+        );
+        // Nunca más del doble de los Hz.
+        assert_eq!(
+            limite_sugerido(&[s(400.0), s(400.0), s(400.0)], 60),
+            Some(120)
+        );
+        // Si no sostiene 60, no hay tope que valga.
+        assert_eq!(limite_sugerido(&[s(60.0), s(62.0), s(58.0)], 60), None);
+        // Las sesiones que ya tenían un tope puesto por el programa no cuentan.
+        let con_tope = prueba("x", 70.0, 50.0, &["Límite de FPS"]);
+        assert_eq!(limite_sugerido(&[s(100.0), s(100.0), con_tope], 144), None);
     }
 
     #[test]

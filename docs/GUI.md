@@ -34,6 +34,13 @@ pantalla de planes.
   módulo. Lo que cambia está siempre en la lista de optimizaciones.
 - Con el juego abierto el botón pasa a **Detener y restaurar**. Al cerrar el juego la sesión termina sola y todo vuelve a su estado original.
 
+### Estabilidad por encima de 60 FPS
+
+El objetivo del programa es la mayor estabilidad posible por encima de los 60 FPS, mirando
+los Hz del monitor. Para eso fija la resolución 3D (un número calculado según la PC y los Hz,
+sin resolución dinámica), activa Reflex en On y propone un límite de FPS a partir de las
+sesiones medidas.
+
 ### La lista de optimizaciones
 
 Cada optimización figura siempre en la lista, con su estado a la vista:

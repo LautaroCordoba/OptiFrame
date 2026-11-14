@@ -2,6 +2,7 @@
 //! conoce este trait, así que corre igual contra el sistema real o contra el simulado.
 use brouken_core::fortnite_ini::{self, ModoRendimiento};
 use brouken_core::hardware::{self, Ficha};
+use brouken_core::historial;
 use brouken_core::profiles::{self, Config};
 use brouken_core::report::{self, FilaCambio};
 use brouken_core::session::{self, Ajuste, Cambio, Estado, Informe, Sesion};
@@ -325,11 +326,14 @@ impl MotorReal {
         let ini = fortnite_ini::cargar(&ruta_ini).map_err(|e| e.to_string())?;
         let mut descartados = Vec::new();
         let perfiles = profiles::disponibles(&mut descartados).map_err(|e| e.to_string())?;
-        let perfil = profiles::elegir(&perfiles, &ficha, self.cfg.perfil.as_deref())
+        let mut perfil = profiles::elegir(&perfiles, &ficha, self.cfg.perfil.as_deref())
             .ok_or("No hay ningún perfil disponible.")?
             .clone();
         let claves = fortnite_ini::claves_conocidas().map_err(|e| e.to_string())?;
         let mut cfg = self.cfg.clone();
+        // Resolución 3D, Reflex y límite de FPS salen de la PC y de las sesiones medidas.
+        let pruebas = historial::listar(cfg.multiplo_pico).unwrap_or_default();
+        profiles::completar(&mut perfil, &mut cfg, &ficha, &pruebas);
         if cfg.completo {
             let pesados = processes::pesados(Duration::from_secs(2)).unwrap_or_default();
             // Se baja a quien conviene según su tipo. Las llamadas y capturas que están

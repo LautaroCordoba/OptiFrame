@@ -13,6 +13,9 @@ cuenta para cada equipo.
 | Efectos y post-procesado bajos | Sólida | Menos pasadas de renderizado |
 | V-Sync desactivado | Sólida | V-Sync agrega latencia de entrada |
 | Límite de FPS sostenible | Sólida | Evita picos de carga y estabiliza el tiempo entre frames |
+| Resolución 3D fija según la PC y los Hz | Débil | Es la palanca más fuerte si la GPU es el límite, pero cuesta nitidez; el valor sale de una regla propia y la medición decide |
+| Resolución dinámica apagada | Débil | Una resolución que cambia en plena partida desparejo el tiempo entre frames |
+| NVIDIA Reflex en On (sin Boost) | Débil | Menos latencia de entrada en tarjetas NVIDIA; Boost puede costar FPS |
 | Texturas bajas | Débil | Solo ayuda si la memoria de video no alcanza |
 | Desenfoque de movimiento desactivado | Débil | Costo chico; es sobre todo preferencia |
 | Plan de energía alto rendimiento | Débil | En escritorio el plan equilibrado ya sube la frecuencia bajo carga |

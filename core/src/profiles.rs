@@ -3,7 +3,8 @@
 use crate::error::{AppError, Res};
 use crate::features::{habilitada, Funcion, Plan};
 use crate::fortnite_ini::{ClaveConocida, Ini};
-use crate::hardware::Ficha;
+use crate::hardware::{Fabricante, Ficha};
+use crate::historial::Prueba;
 use crate::lista_blanca::{dir_datos, dir_programa, DIR_PERFILES};
 use crate::processes;
 use crate::session::{Ajuste, Cambio, Evidencia, Modulo};
@@ -325,6 +326,68 @@ fn plan_de_energia(actual: &str) -> Option<(&'static str, String)> {
     })
 }
 
+/// Gama de la PC, para fijar la resolución 3D.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clase {
+    Baja,
+    Media,
+    Alta,
+}
+
+/// Regla propia (heurística, sin respaldo externo; la medición decide): gama baja si la GPU
+/// tiene 2 GB de video o menos (o no se sabe), 2 núcleos o menos o menos de 8 GB de RAM; media
+/// con hasta 6 GB de video y 4 núcleos o más; alta el resto.
+pub fn clase_de(f: &Ficha) -> Clase {
+    let vram = f.vram_mb.unwrap_or(0);
+    if vram <= 2048 || f.nucleos <= 2 || f.ram_mb < 7500 {
+        Clase::Baja
+    } else if vram <= 6144 && f.nucleos >= 4 {
+        Clase::Media
+    } else {
+        Clase::Alta
+    }
+}
+
+/// Resolución 3D fija (en %) para esta PC: 80 en gama baja y 100 en el resto, y un escalón más
+/// abajo (-10, o -20) con monitores de 120 Hz (240 Hz) o más, porque sostener más FPS exige
+/// más margen. Nunca menos de 70.
+pub fn resolucion_3d(f: &Ficha) -> u32 {
+    let base = match clase_de(f) {
+        Clase::Baja => 80,
+        _ => 100,
+    };
+    let menos = if f.hz >= 240 {
+        20
+    } else if f.hz >= 120 {
+        10
+    } else {
+        0
+    };
+    (base - menos).max(70)
+}
+
+/// Suma al perfil lo que depende de la PC y de las pruebas: resolución 3D fija, resolución
+/// dinámica apagada (cambia la nitidez en plena partida y desparejo el tiempo entre frames),
+/// Reflex en On sin Boost (solo NVIDIA) y, si el usuario no fijó uno, el límite de FPS que
+/// salen de sus sesiones. Todo pasa igual por la tabla de claves: si la clave no está en el
+/// archivo del usuario, se omite.
+pub fn completar(perfil: &mut Perfil, cfg: &mut Config, f: &Ficha, pruebas: &[Prueba]) {
+    let mut poner = |id: &str, valor: String| {
+        if !perfil.ini.iter().any(|(i, _)| i == id) {
+            perfil.ini.push((id.to_string(), valor));
+        }
+    };
+    poner("resolucion3d", resolucion_3d(f).to_string());
+    poner("resolucion_dinamica", "False".into());
+    if f.gpu_fabricante == Fabricante::Nvidia {
+        poner("reflex", "True".into());
+        poner("reflex_boost", "0".into());
+    }
+    if cfg.limite_fps.is_none() {
+        cfg.limite_fps = crate::historial::limite_sugerido(pruebas, f.hz);
+    }
+}
+
 /// Arma el plan completo. `omitidos` recibe, en texto, cada ajuste que se salta y por qué
 /// (clave ausente, tipo distinto, función fuera del plan contratado).
 pub fn armar_plan(
@@ -385,6 +448,18 @@ pub fn armar_plan(
                 c.descripcion
             ));
             continue;
+        }
+        // La resolución 3D calculada nunca sube la que el usuario ya tiene.
+        if id == "resolucion3d" {
+            if let (Ok(a), Ok(p)) = (actual.trim().parse::<u32>(), valor.trim().parse::<u32>()) {
+                if a <= p {
+                    omitidos.push(format!(
+                        "{}: ya está en {a} %, igual o menor que el valor calculado ({p} %): no se sube",
+                        c.descripcion
+                    ));
+                    continue;
+                }
+            }
         }
         let Some(valor) = c.tipo.normalizar(&valor) else {
             omitidos.push(format!(
@@ -488,6 +563,101 @@ mod tests {
     use super::*;
     use crate::fortnite_ini::claves_conocidas;
     use crate::hardware::tests::{ficha_desconocida, ficha_i3_1050};
+
+    #[test]
+    fn la_resolucion_3d_sale_de_la_pc_y_de_los_hz() {
+        let mut i3 = ficha_i3_1050();
+        assert_eq!(clase_de(&i3), Clase::Baja);
+        assert_eq!(resolucion_3d(&i3), 80, "60 Hz: sin ajuste");
+        i3.hz = 144;
+        assert_eq!(resolucion_3d(&i3), 70, "144 Hz: un escalón menos");
+        i3.hz = 240;
+        assert_eq!(resolucion_3d(&i3), 70, "nunca menos de 70");
+        let mut grande = ficha_desconocida();
+        grande.vram_mb = Some(8192);
+        assert_eq!(clase_de(&grande), Clase::Alta);
+        assert_eq!(resolucion_3d(&grande), 100);
+        grande.hz = 144;
+        assert_eq!(resolucion_3d(&grande), 90);
+    }
+
+    #[test]
+    fn completar_suma_lo_de_la_pc_sin_pisar_lo_del_perfil() {
+        let mut perfil = Perfil::parsear(INTEGRADOS[0], true).unwrap();
+        perfil.ini.push(("resolucion3d".into(), "75".into()));
+        let mut cfg = Config::default();
+        completar(&mut perfil, &mut cfg, &ficha_i3_1050(), &[]);
+        let ids: Vec<&str> = perfil.ini.iter().map(|(i, _)| i.as_str()).collect();
+        assert!(ids.contains(&"reflex") && ids.contains(&"resolucion_dinamica"));
+        assert!(perfil.ini.contains(&("resolucion3d".into(), "75".into())));
+        assert!(perfil.ini.contains(&("reflex_boost".into(), "0".into())));
+        assert_eq!(cfg.limite_fps, None, "sin sesiones no hay límite");
+        // Sin NVIDIA no se toca Reflex.
+        let mut otro = Perfil::parsear(INTEGRADOS[0], true).unwrap();
+        completar(&mut otro, &mut Config::default(), &ficha_desconocida(), &[]);
+        assert!(!otro.ini.iter().any(|(i, _)| i.starts_with("reflex")));
+    }
+
+    /// Prueba manual (solo lectura): el plan que saldría en esta PC con su .ini real.
+    /// `cargo test -p brouken-core plan_real -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn plan_real() {
+        let ficha = Ficha::detectar(None);
+        println!(
+            "hz: {} | clase: {:?} | resolución 3D calculada: {}",
+            ficha.hz,
+            clase_de(&ficha),
+            resolucion_3d(&ficha)
+        );
+        let ruta = crate::admin::inis_candidatos().unwrap().remove(0);
+        let ini = crate::fortnite_ini::cargar(&ruta).unwrap();
+        let mut perfil = Perfil::parsear(INTEGRADOS[0], true).unwrap();
+        let mut cfg = Config::default();
+        completar(&mut perfil, &mut cfg, &ficha, &[]);
+        let mut omitidos = Vec::new();
+        let plan = armar_plan(
+            &perfil,
+            &cfg,
+            Plan::Gratis,
+            &ruta,
+            &ini,
+            &claves_conocidas().unwrap(),
+            &mut omitidos,
+        );
+        for c in &plan {
+            println!("CAMBIO  {} -> {}", c.etiqueta, c.valor);
+        }
+        for o in &omitidos {
+            println!("OMITIDO {o}");
+        }
+    }
+
+    #[test]
+    fn la_resolucion_calculada_nunca_sube_la_del_usuario() {
+        let claves = claves_conocidas().unwrap();
+        let mut perfil = Perfil::parsear(INTEGRADOS[0], true).unwrap();
+        perfil.ini.clear();
+        perfil.ini.push(("resolucion3d".into(), "80".into()));
+        let seccion = claves.iter().find(|c| c.id == "resolucion3d").unwrap();
+        let texto = format!("[{}]\r\n{}=65\r\n", seccion.seccion, seccion.clave);
+        let ini = Ini::parsear(texto.as_bytes()).unwrap();
+        let mut omitidos = Vec::new();
+        let plan = armar_plan(
+            &perfil,
+            &Config::default(),
+            Plan::Gratis,
+            Path::new("C:/x/GameUserSettings.ini"),
+            &ini,
+            &claves,
+            &mut omitidos,
+        );
+        assert!(!plan.iter().any(|c| c.etiqueta.contains("Resolución 3D")));
+        assert!(
+            omitidos.iter().any(|o| o.contains("no se sube")),
+            "{omitidos:?}"
+        );
+    }
 
     fn integrados() -> Vec<Perfil> {
         INTEGRADOS

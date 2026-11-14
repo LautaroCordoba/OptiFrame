@@ -15,6 +15,10 @@ proyecto usa [SemVer](https://semver.org/lang/es/).
 - Historial de sesiones en CSV (`core/src/historial.rs`) y comparación automática con y sin
   optimización, con el botón "Jugar sin optimizar" para generar la base.
 - `broukenfps-cli.exe --fps [proceso] [segundos]`.
+- Resolución 3D fija calculada según la PC (gama, video, núcleos, memoria) y los Hz del monitor,
+  que nunca sube la que ya tenés; resolución dinámica apagada; NVIDIA Reflex en On sin Boost.
+- Límite de FPS propuesto a partir de tus sesiones medidas (95 % del promedio en partida, entre
+  60 y el doble de los Hz), solo con 3 o más sesiones y sin pisar uno puesto por vos.
 - Nueva optimización: Fortnite usa la GPU de alto rendimiento en la configuración de gráficos
   de Windows (preferencia por aplicación, solo en tu usuario). Se aplica al abrir el juego y se
   revierte al cerrar la sesión; con una sola GPU no cambia nada.
