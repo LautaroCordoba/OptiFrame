@@ -449,18 +449,16 @@ pub fn armar_plan(
             ));
             continue;
         }
-        // La resolución 3D calculada nunca sube la que el usuario ya tiene.
-        if id == "resolucion3d" {
-            if let (Ok(a), Ok(p)) = (actual.trim().parse::<u32>(), valor.trim().parse::<u32>()) {
-                if a <= p {
-                    omitidos.push(format!(
-                        "{}: ya está en {a} %, igual o menor que el valor calculado ({p} %): no se sube",
-                        c.descripcion
-                    ));
-                    continue;
-                }
-            }
-        }
+        // La resolución 3D calculada nunca sube la que el usuario ya tiene: queda como está y se
+        // muestra como "ya estaba así" (no es una omisión, así que no obliga a confirmar).
+        let valor = match (
+            id.as_str(),
+            actual.trim().parse::<u32>(),
+            valor.trim().parse::<u32>(),
+        ) {
+            ("resolucion3d", Ok(a), Ok(p)) if a <= p => a.to_string(),
+            _ => valor,
+        };
         let Some(valor) = c.tipo.normalizar(&valor) else {
             omitidos.push(format!(
                 "{}: el valor pedido ({valor}) no es válido",
@@ -654,11 +652,12 @@ mod tests {
             &claves,
             &mut omitidos,
         );
-        assert!(!plan.iter().any(|c| c.etiqueta.contains("Resolución 3D")));
-        assert!(
-            omitidos.iter().any(|o| o.contains("no se sube")),
-            "{omitidos:?}"
-        );
+        let c = plan
+            .iter()
+            .find(|c| c.etiqueta.contains("Resolución 3D"))
+            .unwrap();
+        assert_eq!(c.valor, "65", "queda como está");
+        assert!(omitidos.is_empty(), "no es una omisión: {omitidos:?}");
     }
 
     fn integrados() -> Vec<Perfil> {
