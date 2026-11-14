@@ -3,8 +3,8 @@
 ## Tecnología
 
 La interfaz está hecha con [Slint](https://slint.dev): se compila dentro del `.exe`, no
-necesita WebView2 ni ningún componente extra y consume muy poco. La atribución figura en la
-pestaña Configuración.
+necesita WebView2 ni ningún componente extra y consume muy poco. La atribución a Slint
+figura con su insignia en el README.
 
 ## Pantallas
 
@@ -16,7 +16,7 @@ activa, en juego):
 | Sesión | Las manos ASCII, el botón **Abrir Fortnite** y la lista de optimizaciones en un panel lateral |
 | Diagnóstico | Ficha del equipo y avisos del análisis |
 | Historial | Sesiones medidas, y comparación con y sin optimización |
-| Configuración | Minimizar sola, contador de FPS, medición automática de cada sesión y perfil de NVIDIA (apagado por defecto) |
+| Configuración | Minimizar sola, medición automática de cada sesión y perfil de NVIDIA (apagado por defecto) |
 
 No hay pantallas de Comparar, Avisos, Backups ni Plan: la comparación es automática (ver
 abajo), los avisos salen donde ocurren, todo se restaura solo y no hace falta una
@@ -69,13 +69,6 @@ ETW, pasivo). Al cerrarlo, la sesión queda guardada como un CSV en
   promedio, 1 % low y 0,1 % low, y qué optimizaciones tenía una y no la otra.
 - **Abrir carpeta** muestra los CSV de las sesiones.
 
-### Contador de FPS en pantalla
-
-Una pastilla chica (FPS y 1 % low de los últimos 30 s) que no recibe clics ni foco. Solo
-aparece si la ventana del juego está visible y **no** está en pantalla completa: sobre
-pantalla completa Windows no deja dibujar ventanas ajenas de forma confiable. Se
-desactiva en Configuración, igual que la medición automática.
-
 ## Distribución: dos ejecutables
 
 - `broukenfps.exe`: interfaz gráfica. Es del subsistema de ventanas, así que no abre
@@ -94,11 +87,11 @@ con la del intérprete que lo lanzó. Los dos comparten la carpeta `backup_optim
 - `gui/ui/estado.slint`: el estado que Rust le pasa a las pantallas.
 - `gui/ui/app.slint`: ventana principal y pantalla de Configuración.
 - `gui/ui/barra_superior.slint`, `sesion.slint`, `diagnostico.slint`, `historial.slint`,
-  `vista_previa.slint` (solo para hardware no validado), `overlay.slint` (el contador),
+  `vista_previa.slint` (solo para hardware no validado),
   `ascii.slint` (las manos): una pantalla o componente por archivo.
 - `gui/src/motor.rs`: el trait `Motor` (los comandos que la ventana le pide al núcleo) y
   su implementación real. `gui/src/simulado.rs`: backend simulado.
-- `gui/src/overlay.rs`: medición de la sesión, detección de pantalla completa y contador.
+- `gui/src/medicion.rs`: medición automática de cada sesión de juego.
 - `gui/src/ascii.rs` y `animacion.rs`: las manos (`manos.txt`) y su animación.
 - `gui/src/bandeja.rs`: bandeja del sistema, ocultar y mostrar la ventana, prioridad propia.
 - Núcleo: `core/src/etw.rs` (medidor), `partida.rs` (lobby y partida), `historial.rs`

@@ -6,6 +6,8 @@ efecto real** de lo que cambia.
 
 > Proyecto independiente, no afiliado a Epic Games ni a NVIDIA.
 
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg)](https://slint.dev)
+
 [English summary](README.en.md)
 
 ## Licencia
@@ -32,7 +34,6 @@ vuelve al estado original. Nada queda modificado de forma permanente.
   el lobby de la partida y guarda cada sesión en un historial exportable (CSV).
 - Compara solo, con las sesiones del historial, jugar con y sin optimización y da un
   veredicto honesto, incluido "sin diferencia significativa".
-- Muestra opcionalmente un contador de FPS chico cuando jugás en ventana.
 - Genera un informe HTML autocontenido (desde la consola).
 
 ## Qué NO hace

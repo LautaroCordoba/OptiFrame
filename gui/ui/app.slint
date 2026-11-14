@@ -6,11 +6,9 @@ import { BarraSuperior } from "barra_superior.slint";
 import { PantallaSesion } from "sesion.slint";
 import { PantallaDiagnostico } from "diagnostico.slint";
 import { VistaPrevia } from "vista_previa.slint";
-import { AboutSlint } from "std-widgets.slint";
-import { Overlay } from "overlay.slint";
 import { PantallaHistorial } from "historial.slint";
 
-export { Estado, Tema, Iconos, Fila, Dato, Aviso, Opcion, Optim, Prueba, Overlay }
+export { Estado, Tema, Iconos, Fila, Dato, Aviso, Opcion, Optim, Prueba }
 
 component PantallaConfiguracion inherits VerticalLayout {
     spacing: 0px;
@@ -52,17 +50,6 @@ component PantallaConfiguracion inherits VerticalLayout {
     HorizontalLayout {
         alignment: start;
         Casilla {
-            texto: "Mostrar un contador de FPS chico cuando juego en ventana";
-            marcada <=> Estado.overlay;
-            cambio(v) => {
-                Estado.guardar-overlay(v);
-            }
-        }
-    }
-
-    HorizontalLayout {
-        alignment: start;
-        Casilla {
             texto: "Medir los FPS de cada sesión y guardarlos en el historial";
             marcada <=> Estado.medir-sesion;
             cambio(v) => {
@@ -84,17 +71,6 @@ component PantallaConfiguracion inherits VerticalLayout {
 
     Rectangle {
         vertical-stretch: 1;
-    }
-
-    // Atribución que exige la licencia Royalty-Free de Slint.
-    Text {
-        text: "Acerca de";
-        color: Tema.texto3;
-        font-size: 12px;
-    }
-
-    AboutSlint {
-        height: 120px;
     }
 }
 

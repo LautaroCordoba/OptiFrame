@@ -22,7 +22,7 @@ use windows_sys::Win32::System::Diagnostics::Etw::{
 };
 use windows_sys::Win32::System::Performance::QueryPerformanceFrequency;
 
-/// Cada captura crea su propia sesión (el overlay y una comparación pueden coincidir).
+/// Cada captura crea su propia sesión (la medición de la sesión y otra captura pueden coincidir).
 static CONTADOR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 fn nombre_sesion() -> String {
@@ -391,7 +391,7 @@ pub fn capturar_proceso(nombre: &str, segundos: u32) -> Res<Vec<f64>> {
 }
 
 /// Captura continua: cada `cada`, entrega los frames nuevos de `pids` a `f`, hasta que `f`
-/// devuelva `false`. Es la base del overlay en vivo.
+/// devuelva `false`. Sirve para medir en vivo desde la consola.
 pub fn en_vivo(pids: &[u32], cada: Duration, mut f: impl FnMut(Vec<f64>) -> bool) -> Res<()> {
     let c = Captura::iniciar()?;
     loop {

@@ -79,7 +79,6 @@ export global Estado {
     // Se le pidió al launcher abrir Fortnite y todavía no apareció.
     in property <bool> abriendo: false;
     in-out property <bool> minimizar-sola: true;
-    in-out property <bool> overlay: true;
     in-out property <bool> medir-sesion: true;
     in-out property <bool> nvidia: false;
 
@@ -112,7 +111,6 @@ export global Estado {
     callback jugar-sin-optimizar();
     callback salir();
     callback guardar-minimizar(bool);
-    callback guardar-overlay(bool);
     callback guardar-medir-sesion(bool);
     callback guardar-nvidia(bool);
     callback abrir-pruebas();

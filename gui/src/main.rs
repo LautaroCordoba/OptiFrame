@@ -10,8 +10,8 @@
 mod animacion;
 mod ascii;
 mod bandeja;
+mod medicion;
 mod motor;
-mod overlay;
 mod simulado;
 
 use brouken_core::session::{self, Backend};
@@ -64,7 +64,6 @@ enum Orden {
     /// Abre Fortnite sin optimizar, para tener sesiones base con las que comparar.
     JugarSinOptimizar,
     GuardarMinimizar(bool),
-    GuardarOverlay(bool),
     GuardarMedirSesion(bool),
     GuardarNvidia(bool),
     CargarPruebas,
@@ -264,13 +263,8 @@ impl Trabajador {
                 }
             }
             Orden::GuardarMedirSesion(v) => {
-                overlay::MEDIR.store(v, Ordering::Relaxed);
+                medicion::MEDIR.store(v, Ordering::Relaxed);
                 self.motor.config().medir_sesion = v;
-                self.motor.guardar_config();
-            }
-            Orden::GuardarOverlay(v) => {
-                overlay::ACTIVO.store(v, Ordering::Relaxed);
-                self.motor.config().overlay = v;
                 self.motor.guardar_config();
             }
         }
@@ -733,15 +727,12 @@ fn main() {
     let e = app.global::<Estado>();
     e.set_demo(demo);
     e.set_minimizar_sola(motor.config().minimizar_sola);
-    e.set_overlay(motor.config().overlay);
     e.set_medir_sesion(motor.config().medir_sesion);
     e.set_nvidia(motor.config().nvidia);
-    overlay::ACTIVO.store(motor.config().overlay, Ordering::Relaxed);
-    overlay::MEDIR.store(motor.config().medir_sesion, Ordering::Relaxed);
+    medicion::MEDIR.store(motor.config().medir_sesion, Ordering::Relaxed);
     if !demo {
-        let multiplo = motor.config().multiplo_pico;
         let tx = tx.clone();
-        std::thread::spawn(move || overlay::vigilar(multiplo, tx));
+        std::thread::spawn(move || medicion::vigilar(tx));
     }
     e.set_mensaje_error(!inicio.is_empty());
     e.set_mensaje(inicio.into());
@@ -790,12 +781,6 @@ fn main() {
         let tx = tx.clone();
         move |v| {
             let _ = tx.send(Orden::GuardarMedirSesion(v));
-        }
-    });
-    e.on_guardar_overlay({
-        let tx = tx.clone();
-        move |v| {
-            let _ = tx.send(Orden::GuardarOverlay(v));
         }
     });
     e.on_guardar_minimizar({

@@ -15,7 +15,7 @@ MIT OR Apache-2.0.
 
 La interfaz gráfica está hecha con [Slint](https://slint.dev), usada bajo la licencia
 *Slint Royalty-free Desktop, Mobile, and Web Applications License*. La atribución figura
-en la pestaña Configuración del programa. Slint trae dependencias propias (winit, femtovg,
+con la insignia "Made with Slint" en el README, que es la página de descarga. Slint trae dependencias propias (winit, femtovg,
 glutin, fontdb y otras, en su mayoría MIT, Apache-2.0, BSD o Zlib).
 
 ## Íconos, fuentes e imágenes

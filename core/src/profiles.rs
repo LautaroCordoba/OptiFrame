@@ -199,8 +199,6 @@ pub struct Config {
     pub multiplo_pico: f64,
     /// La ventana se minimiza sola a la bandeja cuando arranca Fortnite.
     pub minimizar_sola: bool,
-    /// Muestra los FPS en una esquina mientras Fortnite está abierto.
-    pub overlay: bool,
     /// Mide los FPS de cada sesión de juego y la guarda en el historial.
     pub medir_sesion: bool,
     /// Modo completo (desarrollo): activa todas las optimizaciones opcionales salvo NVIDIA, que
@@ -223,7 +221,6 @@ impl Default for Config {
             nvidia: false,
             multiplo_pico: 2.5,
             minimizar_sola: true,
-            overlay: true,
             medir_sesion: true,
             completo: true,
         }
@@ -252,7 +249,6 @@ impl Config {
                 "solo_lectura" => c.solo_lectura = v == "si",
                 "nvidia" => c.nvidia = v == "si",
                 "minimizar_sola" => c.minimizar_sola = v != "no",
-                "overlay" => c.overlay = v != "no",
                 "medir_sesion" => c.medir_sesion = v != "no",
                 "completo" => c.completo = v != "no",
                 "multiplo_pico" => {
@@ -272,7 +268,7 @@ impl Config {
         let si = |b: bool| if b { "si" } else { "no" };
         let opt = |o: Option<u32>| o.map(|n| n.to_string()).unwrap_or_default();
         format!(
-            "perfil={}\nlimite_fps={}\nprioridad_cpu={}\nprocesos={}\nrestaurar_al_cerrar_juego={}\nsolo_lectura={}\nnvidia={}\nmultiplo_pico={}\nminimizar_sola={}\noverlay={}\nmedir_sesion={}\ncompleto={}\n",
+            "perfil={}\nlimite_fps={}\nprioridad_cpu={}\nprocesos={}\nrestaurar_al_cerrar_juego={}\nsolo_lectura={}\nnvidia={}\nmultiplo_pico={}\nminimizar_sola={}\nmedir_sesion={}\ncompleto={}\n",
             self.perfil.clone().unwrap_or_default(),
             opt(self.limite_fps),
             opt(self.prioridad_cpu),
@@ -282,7 +278,6 @@ impl Config {
             si(self.nvidia),
             self.multiplo_pico,
             si(self.minimizar_sola),
-            si(self.overlay),
             si(self.medir_sesion),
             si(self.completo)
         )

@@ -14,7 +14,6 @@ proyecto usa [SemVer](https://semver.org/lang/es/).
   del log del juego (`core/src/partida.rs`, solo lectura y en la lista blanca).
 - Historial de sesiones en CSV (`core/src/historial.rs`) y comparación automática con y sin
   optimización, con el botón "Jugar sin optimizar" para generar la base.
-- Contador de FPS chico en pantalla, solo con el juego en ventana.
 - `broukenfps-cli.exe --fps [proceso] [segundos]`.
 - **Abrir Fortnite** cierra el juego y el launcher de Epic si están abiertos y los abre de cero.
 
