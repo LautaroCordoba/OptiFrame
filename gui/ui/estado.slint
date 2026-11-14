@@ -81,6 +81,7 @@ export global Estado {
     in-out property <bool> minimizar-sola: true;
     in-out property <bool> overlay: true;
     in-out property <bool> medir-sesion: true;
+    in-out property <bool> nvidia: false;
 
     // Diagnóstico
     in property <bool> diag-listo: false;
@@ -113,6 +114,7 @@ export global Estado {
     callback guardar-minimizar(bool);
     callback guardar-overlay(bool);
     callback guardar-medir-sesion(bool);
+    callback guardar-nvidia(bool);
     callback abrir-pruebas();
     callback elegir-prueba(int);
 }

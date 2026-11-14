@@ -66,6 +66,7 @@ enum Orden {
     GuardarMinimizar(bool),
     GuardarOverlay(bool),
     GuardarMedirSesion(bool),
+    GuardarNvidia(bool),
     CargarPruebas,
     /// Marca o desmarca una sesión de la lista para compararla con otra.
     ElegirPrueba(usize),
@@ -252,6 +253,14 @@ impl Trabajador {
                     let _ = std::process::Command::new("explorer")
                         .arg(d.join("pruebas"))
                         .spawn();
+                }
+            }
+            Orden::GuardarNvidia(v) => {
+                self.motor.config().nvidia = v;
+                self.motor.guardar_config();
+                // La lista de optimizaciones refleja el cambio (si no hay sesión en curso).
+                if !SESION.load(Ordering::Relaxed) {
+                    self.catalogo();
                 }
             }
             Orden::GuardarMedirSesion(v) => {
@@ -726,6 +735,7 @@ fn main() {
     e.set_minimizar_sola(motor.config().minimizar_sola);
     e.set_overlay(motor.config().overlay);
     e.set_medir_sesion(motor.config().medir_sesion);
+    e.set_nvidia(motor.config().nvidia);
     overlay::ACTIVO.store(motor.config().overlay, Ordering::Relaxed);
     overlay::MEDIR.store(motor.config().medir_sesion, Ordering::Relaxed);
     if !demo {
@@ -770,6 +780,12 @@ fn main() {
         }
     });
     let _ = tx.send(Orden::CargarPruebas);
+    e.on_guardar_nvidia({
+        let tx = tx.clone();
+        move |v| {
+            let _ = tx.send(Orden::GuardarNvidia(v));
+        }
+    });
     e.on_guardar_medir_sesion({
         let tx = tx.clone();
         move |v| {

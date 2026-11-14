@@ -71,6 +71,17 @@ component PantallaConfiguracion inherits VerticalLayout {
         }
     }
 
+    HorizontalLayout {
+        alignment: start;
+        Casilla {
+            texto: "Aplicar el perfil de NVIDIA (suma cerca de un minuto al abrir y al cerrar Fortnite)";
+            marcada <=> Estado.nvidia;
+            cambio(v) => {
+                Estado.guardar-nvidia(v);
+            }
+        }
+    }
+
     Rectangle {
         vertical-stretch: 1;
     }

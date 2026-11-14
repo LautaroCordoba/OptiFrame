@@ -203,7 +203,8 @@ pub struct Config {
     pub overlay: bool,
     /// Mide los FPS de cada sesión de juego y la guarda en el historial.
     pub medir_sesion: bool,
-    /// Modo completo (desarrollo): activa TODAS las optimizaciones, también las que son
+    /// Modo completo (desarrollo): activa todas las optimizaciones opcionales salvo NVIDIA, que
+    /// tarda y solo se aplica si `nvidia` está activo. También las que son
     /// opcionales (`.ini` en solo lectura, perfil de NVIDIA y bajar la prioridad de los
     /// programas pesados detectados). Sirve para medir el máximo; después se reparte
     /// entre gratis y de pago.
@@ -453,7 +454,9 @@ pub fn armar_plan(
             omitidos.push("Procesos en segundo plano: no incluido en tu plan".into());
         }
     }
-    if perfil.nvidia && (cfg.nvidia || cfg.completo) {
+    // El perfil de NVIDIA suma cerca de un minuto al abrir y al cerrar el juego: solo si el
+    // usuario lo activa (ni siquiera el modo completo lo fuerza).
+    if perfil.nvidia && cfg.nvidia {
         if habilitada(plan, Funcion::Nvidia) {
             v.push(Cambio {
                 modulo: Modulo::Nvidia,

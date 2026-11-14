@@ -16,7 +16,7 @@ activa, en juego):
 | Sesión | Las manos ASCII, el botón **Abrir Fortnite** y la lista de optimizaciones en un panel lateral |
 | Diagnóstico | Ficha del equipo y avisos del análisis |
 | Historial | Sesiones medidas, y comparación con y sin optimización |
-| Configuración | Minimizar sola, contador de FPS y medición automática de cada sesión |
+| Configuración | Minimizar sola, contador de FPS, medición automática de cada sesión y perfil de NVIDIA (apagado por defecto) |
 
 No hay pantallas de Comparar, Avisos, Backups ni Plan: la comparación es automática (ver
 abajo), los avisos salen donde ocurren, todo se restaura solo y no hace falta una
