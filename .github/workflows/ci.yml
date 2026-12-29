@@ -38,6 +38,13 @@ jobs:
             target/release/broukenfps.exe
             target/release/broukenfps-cli.exe
             target/release/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: licencias
+          path: |
+            LICENSE
+            THIRD_PARTY.md
+            herramientas/nvidiaProfileInspector/LICENSE.txt
 
   # Solo con una etiqueta v*: crea el Release y le adjunta los ejecutables ya compilados
   # y probados por el trabajo anterior. Es el único trabajo con permiso de escritura.
@@ -51,11 +58,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: broukenfps-windows-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: licencias
+          path: licencias
       - name: Crear el Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --title "BroukenFPS $GITHUB_REF_NAME" \
-            --notes "Ejecutables sin firmar: antivirus y SmartScreen pueden dar falsos positivos. Verificá el SHA256 con SHA256SUMS.txt. Mirá CHANGELOG.md y README.md antes de usarlos." \
-            broukenfps.exe broukenfps-cli.exe SHA256SUMS.txt
+            --notes "Ejecutables sin firmar: antivirus y SmartScreen pueden dar falsos positivos. Verificá el SHA256 con SHA256SUMS.txt. Mirá CHANGELOG.md y README.md antes de usarlos. Made with Slint (https://slint.dev)." \
+            broukenfps.exe broukenfps-cli.exe SHA256SUMS.txt \
+            licencias/LICENSE licencias/THIRD_PARTY.md \
+            "licencias/herramientas/nvidiaProfileInspector/LICENSE.txt#NVIDIA-Profile-Inspector-LICENSE.txt"

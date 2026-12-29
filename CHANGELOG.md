@@ -5,6 +5,8 @@ proyecto usa [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.1.0] - 2026-12-29
+
 ### Agregado (rediseño "Foco" y tester de FPS)
 
 - Interfaz "Foco": barra superior con Sesión, Diagnóstico, Historial y Configuración, manos

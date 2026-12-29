@@ -381,8 +381,8 @@ mod tests {
             ("20261113-184002", "Juego", Some(false))
         );
         assert_eq!(
-            partir_nombre("20261113-184002_claude"),
-            ("20261113-184002", "claude", None)
+            partir_nombre("20261113-184002_navegador"),
+            ("20261113-184002", "navegador", None)
         );
     }
 
