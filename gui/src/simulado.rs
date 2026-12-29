@@ -1,9 +1,7 @@
 //! Backend simulado: la interfaz corre completa sin tocar el sistema (`--demo` y tests).
 //! Todo lo que muestra va marcado "Datos de ejemplo".
-use crate::motor::{
-    Diagnostico, Efecto, Fase, Fila, Fin, Inicio, Motor, Optimizacion, VistaPrevia,
-};
-use brouken_core::profiles::Config;
+use crate::motor::{Diagnostico, Efecto, Fase, Fin, Inicio, Motor, Optimizacion, VistaPrevia};
+use optiframe_core::profiles::Config;
 
 #[derive(Default)]
 pub struct MotorSimulado {
@@ -121,18 +119,6 @@ const PLAN: [Datos; 12] = [
     ),
 ];
 
-fn filas() -> Vec<Fila> {
-    PLAN.iter()
-        .map(|d| Fila {
-            modulo: d.0.into(),
-            ajuste: d.1.into(),
-            antes: d.2.into(),
-            despues: d.3.into(),
-            evidencia: d.4.into(),
-        })
-        .collect()
-}
-
 /// La lista de optimizaciones, antes o después de aplicarla.
 fn lista(aplicada: bool, modulos: &[String]) -> Vec<Optimizacion> {
     PLAN.iter()
@@ -193,16 +179,10 @@ impl Motor for MotorSimulado {
     fn vista_previa(&mut self) -> Result<VistaPrevia, String> {
         Ok(VistaPrevia {
             perfil: "Core i3-7100 + GeForce GTX 1050 · Validado".into(),
-            filas: filas(),
-            // Cuatro avisos, como en una PC real con el modo completo.
-            alertas: vec![
-                "Discord.exe: es de llamadas: bajarle la prioridad corta el audio.".into(),
-                "Epic no tiene una postura oficial sobre cómo se cambia la prioridad de CPU. Podés desactivarlo en Configuración.".into(),
-                "el perfil de NVIDIA usa identificadores que no están verificados contra tu driver.".into(),
-                "con el archivo en solo lectura Fortnite no puede cambiar de modo ni guardar ajustes del menú durante la sesión.".into(),
-            ],
-            bloqueo: self.juego_abierto.then(|| "Fortnite o el launcher de Epic están abiertos. Cerralos y volvé a comprobar.".to_string()),
-            automatico: true,
+            bloqueo: self.juego_abierto.then(|| {
+                "Fortnite o el launcher de Epic están abiertos. Cerralos y volvé a comprobar."
+                    .to_string()
+            }),
             modulos: vec![
                 "Energía".into(),
                 "Prioridad de CPU".into(),
@@ -272,7 +252,7 @@ mod tests {
         assert!(m.demo());
         assert_eq!(m.diagnosticar().unwrap().ficha.len(), 6);
         let vista = m.vista_previa().unwrap();
-        assert!(vista.automatico && vista.bloqueo.is_none());
+        assert!(vista.bloqueo.is_none() && !vista.modulos.is_empty());
 
         // Antes de empezar, todas las optimizaciones figuran como inactivas.
         let antes = m.catalogo().unwrap();

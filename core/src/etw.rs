@@ -27,7 +27,7 @@ static CONTADOR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::ne
 
 fn nombre_sesion() -> String {
     let n = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    format!("BroukenFPS-Frames-{}-{n}", std::process::id())
+    format!("OptiFrame-Frames-{}-{n}", std::process::id())
 }
 /// Microsoft-Windows-DXGI.
 const DXGI: GUID = GUID {
@@ -261,7 +261,7 @@ impl Captura {
     }
 }
 
-/// Detiene las sesiones `BroukenFPS-Frames-<pid>-<n>` que quedaron de una corrida anterior
+/// Detiene las sesiones `OptiFrame-Frames-<pid>-<n>` que quedaron de una corrida anterior
 /// (el programa se cerró en plena captura). Solo toca las nuestras cuyo proceso ya no existe.
 pub fn limpiar_huerfanas() {
     const MAX: usize = 64;
@@ -305,7 +305,7 @@ pub fn limpiar_huerfanas() {
                 .collect()
         };
         let texto = String::from_utf16_lossy(&nombre);
-        let Some(resto) = texto.strip_prefix("BroukenFPS-Frames-") else {
+        let Some(resto) = texto.strip_prefix("OptiFrame-Frames-") else {
             continue;
         };
         let Some(pid) = resto.split('-').next().and_then(|s| s.parse::<u32>().ok()) else {
@@ -427,7 +427,7 @@ mod tests {
     }
 
     /// Necesita administrador y una ventana presentando (el escritorio siempre lo hace):
-    /// `cargo test -p brouken-core medidor_real -- --ignored`.
+    /// `cargo test -p optiframe-core medidor_real -- --ignored`.
     #[test]
     #[ignore]
     fn medidor_real_ve_al_escritorio() {

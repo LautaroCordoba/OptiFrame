@@ -1,6 +1,6 @@
 [package]
-name = "brouken-core"
-description = "Lógica, seguridad y medición de BroukenFPS (sin interfaz)"
+name = "optiframe-core"
+description = "Lógica, seguridad y medición de OptiFrame (sin interfaz)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,6 +23,7 @@ features = [
     "Win32_System_Diagnostics_Etw",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_IO",
+    "Win32_System_LibraryLoader",
     "Win32_System_Performance",
     "Win32_System_Ioctl",
     "Win32_System_Power",

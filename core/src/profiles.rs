@@ -526,7 +526,11 @@ pub fn armar_plan(
     }
     // Windows: que Fortnite use la GPU de alto rendimiento (importa con GPU integrada y dedicada;
     // con una sola no cambia nada). Efecto al abrir el juego; se revierte al cerrar la sesión.
-    if let Ok(Some(carpeta)) = crate::hardware::carpeta_fortnite() {
+    // La preferencia se guarda por usuario: con otra cuenta elevada iría a la equivocada.
+    if crate::admin::usuario_elevado_distinto() {
+        omitidos
+            .push("GPU de alto rendimiento: el programa corre con otra cuenta de Windows".into());
+    } else if let Ok(Some(carpeta)) = crate::hardware::carpeta_fortnite() {
         let exe = carpeta.join(r"FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe");
         if exe.is_file() {
             v.push(Cambio {
@@ -599,7 +603,7 @@ mod tests {
     }
 
     /// Prueba manual (solo lectura): el plan que saldría en esta PC con su .ini real.
-    /// `cargo test -p brouken-core plan_real -- --ignored --nocapture`.
+    /// `cargo test -p optiframe-core plan_real -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn plan_real() {

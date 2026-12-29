@@ -178,7 +178,7 @@ mod tests {
     }
 
     /// Prueba manual con los logs reales de esta PC:
-    /// `cargo test -p brouken-core logs_reales -- --ignored --nocapture`.
+    /// `cargo test -p optiframe-core logs_reales -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn logs_reales() {

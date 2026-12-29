@@ -4,7 +4,7 @@ about: Proponer o validar un perfil para otro equipo
 labels: perfil
 ---
 
-**Versión de BroukenFPS:**
+**Versión de OptiFrame:**
 
 **Versión de Windows:**
 

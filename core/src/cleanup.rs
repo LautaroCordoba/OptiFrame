@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn vacia_el_contenido_y_mide() {
         let dir =
-            std::env::temp_dir().join(format!("broukenfps-test-{}-limpieza", std::process::id()));
+            std::env::temp_dir().join(format!("optiframe-test-{}-limpieza", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("a.tmp"), [0u8; 10]).unwrap();
         std::fs::write(dir.join(r"sub\b.tmp"), [0u8; 5]).unwrap();

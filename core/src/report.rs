@@ -291,11 +291,11 @@ fn seccion_comparacion(c: &Comparacion) -> String {
 
 pub fn generar(d: &Datos) -> String {
     let mut s = format!(
-        "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Informe de BroukenFPS</title><style>\
+        "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Informe de OptiFrame</title><style>\
          body{{font-family:Segoe UI,Arial,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#111;background:#fff}}\
          table{{border-collapse:collapse;width:100%;margin:8px 0 20px}}td,th{{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;font-size:14px}}\
          .veredicto{{font-size:17px;font-weight:600}}.leyenda,.pie{{font-size:12px;color:#444}}svg{{width:100%;height:auto}}\
-         </style></head><body><h1>Informe de BroukenFPS</h1><p>{} · versión {}</p>",
+         </style></head><body><h1>Informe de OptiFrame</h1><p>{} · versión {}</p>",
         esc(&d.fecha),
         esc(d.version)
     );

@@ -1,17 +1,17 @@
-//! BroukenFPS, interfaz de consola. Toda la lógica vive en `brouken_core`; acá solo hay
+//! OptiFrame, interfaz de consola. Toda la lógica vive en `optiframe_core`; acá solo hay
 //! menú, preguntas y salida por pantalla.
-use brouken_core::compare::{orden_ciego, Comparacion, Condicion, Corrida, CORRIDAS_MIN};
-use brouken_core::diagnostics::{self, Nivel, PASOS_MANUALES};
-use brouken_core::fortnite_ini::{self, ModoRendimiento};
-use brouken_core::hardware::{self, Ficha};
-use brouken_core::lista_blanca::dir_datos;
-use brouken_core::profiles::{self, Config, Perfil};
-use brouken_core::report::{self, FilaCambio};
-use brouken_core::session::{self, Ajuste, Backend, Cambio, Estado, Informe, Modulo, Sesion};
-use brouken_core::sistema::SistemaReal;
-use brouken_core::{
-    admin, backup, cleanup, etw, historial, license, logger, metrics, partida, priority, processes,
-    watchdog, VERSION,
+use optiframe_core::compare::{orden_ciego, Comparacion, Condicion, Corrida, CORRIDAS_MIN};
+use optiframe_core::diagnostics::{self, Nivel, PASOS_MANUALES};
+use optiframe_core::fortnite_ini::{self, ModoRendimiento};
+use optiframe_core::hardware::{self, Ficha};
+use optiframe_core::lista_blanca::dir_datos;
+use optiframe_core::profiles::{self, Config, Perfil};
+use optiframe_core::report::{self, FilaCambio};
+use optiframe_core::session::{self, Ajuste, Backend, Cambio, Estado, Informe, Modulo, Sesion};
+use optiframe_core::sistema::SistemaReal;
+use optiframe_core::{
+    admin, backup, cleanup, etw, historial, instancia, license, logger, metrics, partida, priority,
+    processes, watchdog, VERSION,
 };
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -200,6 +200,15 @@ fn preparar(app: &App) -> Option<Preparado> {
         return None;
     }
 
+    if !app.en_seco {
+        if let Err(e) = watchdog::preparar_journal(real) {
+            error(&format!(
+                "No se empieza otra sesión hasta restaurar lo anterior: {e}."
+            ));
+            return None;
+        }
+    }
+
     let mut avisos = Vec::new();
     let perfiles = match profiles::disponibles(&mut avisos) {
         Ok(p) => p,
@@ -250,7 +259,7 @@ fn vista_previa(p: &Preparado) {
     for f in &filas {
         // Un plan de energía se muestra por nombre, no por GUID.
         let legible = |v: &str| match f.modulo {
-            Modulo::Energia => brouken_core::power::nombre(v).to_string(),
+            Modulo::Energia => optiframe_core::power::nombre(v).to_string(),
             _ => v.to_string(),
         };
         println!(
@@ -356,6 +365,11 @@ fn ejecutar_plan(app: &mut App, p: &Preparado, plan: &[Cambio], silencioso: bool
         }
     }
     session::activar(Sesion::nueva(real(), journal));
+    if let Err(e) = watchdog::proteger_reinicio() {
+        adv(&format!(
+            "Si se apaga la PC, abrí el programa para restaurar ({e})."
+        ));
+    }
     if !app.vigia_lanzado {
         match watchdog::lanzar() {
             Ok(()) => app.vigia_lanzado = true,
@@ -426,6 +440,11 @@ fn restaurar_todo(app: &mut App, silencioso: bool) -> Informe {
             adv(&format!(
                 "{c}: lo cambiaste durante la sesión, se conserva tu valor."
             ));
+        }
+    }
+    if habia_sesion && total.pendientes.is_empty() {
+        if let Err(e) = watchdog::eliminar_tarea() {
+            adv(&format!("Tarea de recuperación: {e}"));
         }
     }
     if habia_sesion {
@@ -787,12 +806,8 @@ fn configuracion(app: &mut App) {
             "  6. .ini en solo lectura durante la sesión: {}",
             si(c.solo_lectura)
         );
-        println!("  7. Perfil de NVIDIA (NO VERIFICADO): {}", si(c.nvidia));
-        println!(
-            "  8. Tarea de recuperación al iniciar sesión: {}",
-            si(watchdog::existe_tarea())
-        );
-        println!("  9. Volver");
+        println!("  7. Perfil de NVIDIA: {}", si(c.nvidia));
+        println!("  8. Volver");
         match leer("Opción: ").as_str() {
             "1" => {
                 let mut avisos = Vec::new();
@@ -845,20 +860,8 @@ fn configuracion(app: &mut App) {
                 app.cfg.solo_lectura = !app.cfg.solo_lectura;
             }
             "7" => {
-                adv("Los ID del perfil de NVIDIA no están verificados contra tu driver. Activalo solo si sabés revisarlo.");
+                adv("El perfil de NVIDIA suma cerca de un minuto al abrir y al cerrar la sesión.");
                 app.cfg.nvidia = !app.cfg.nvidia;
-            }
-            "8" => {
-                let r = if watchdog::existe_tarea() {
-                    watchdog::eliminar_tarea()
-                } else if confirma("Crea una tarea de Windows que ejecuta la recuperación al iniciar sesión. ¿Crearla?") {
-                    watchdog::crear_tarea()
-                } else {
-                    Ok(())
-                };
-                if let Err(e) = r {
-                    error(&e.to_string());
-                }
             }
             _ => break,
         }
@@ -880,14 +883,6 @@ fn revertir(app: &mut App) {
         }
         Ok(false) => {}
         Err(e) => error(&e.to_string()),
-    }
-    if watchdog::existe_tarea()
-        && confirma("¿Eliminar también la tarea de recuperación al iniciar sesión?")
-    {
-        match watchdog::eliminar_tarea() {
-            Ok(()) => ok("Tarea eliminada."),
-            Err(e) => error(&e.to_string()),
-        }
     }
 }
 
@@ -997,7 +992,7 @@ fn informes(app: &App) {
         "2" => {
             // Solo ficha de hardware y registro de sesiones: sin usuario, rutas ni números de serie.
             let ficha = detectar_ficha();
-            let mut texto = format!("BroukenFPS {VERSION}\n\n[equipo]\n");
+            let mut texto = format!("OptiFrame {VERSION}\n\n[equipo]\n");
             ficha
                 .pares()
                 .iter()
@@ -1062,7 +1057,7 @@ fn instalar_panic_hook() {
             .location()
             .map(|l| format!("{}:{}", nombre(Path::new(l.file())), l.line()))
             .unwrap_or_default();
-        let reporte = format!("{} BroukenFPS {VERSION} panic en {lugar}", logger::ahora());
+        let reporte = format!("{} OptiFrame {VERSION} panic en {lugar}", logger::ahora());
         logger::log("ERROR", &reporte);
         if let Ok(d) = dir_datos() {
             let _ = std::fs::write(d.join("panic.txt"), &reporte);
@@ -1084,8 +1079,9 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    admin::dll_solo_del_sistema();
     instalar_panic_hook();
-    println!("BroukenFPS {VERSION} - optimizador de sesión para Fortnite");
+    println!("OptiFrame {VERSION} - optimizador de sesión para Fortnite");
     println!("Proyecto independiente, no afiliado a Epic Games ni a NVIDIA.\n");
     if !admin::es_admin() {
         println!("ERROR: se necesitan privilegios de administrador. Abrí el programa con \"Ejecutar como administrador\".");
@@ -1099,6 +1095,14 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let en_seco = tiene("--dry-run");
+
+    if !en_seco && !instancia::tomar() {
+        println!("ERROR: OptiFrame ya está abierto (mirá también la bandeja del sistema).");
+        if !tiene("--recover") {
+            pausa();
+        }
+        return ExitCode::FAILURE;
+    }
 
     // Cierre sucio de una sesión anterior: restaurar PRIMERO.
     if en_seco {

@@ -1,28 +1,18 @@
 //! Motor de la interfaz: los comandos que la ventana le pide al núcleo. La interfaz solo
 //! conoce este trait, así que corre igual contra el sistema real o contra el simulado.
-use brouken_core::fortnite_ini::{self, ModoRendimiento};
-use brouken_core::hardware::{self, Ficha};
-use brouken_core::historial;
-use brouken_core::profiles::{self, Config};
-use brouken_core::report::{self, FilaCambio};
-use brouken_core::session::{self, Ajuste, Cambio, Estado, Informe, Sesion};
-use brouken_core::sistema::SistemaReal;
-use brouken_core::{
+use optiframe_core::fortnite_ini::{self, ModoRendimiento};
+use optiframe_core::hardware::{self, Ficha};
+use optiframe_core::historial;
+use optiframe_core::profiles::{self, Config};
+use optiframe_core::report::{self, FilaCambio};
+use optiframe_core::session::{self, Ajuste, Cambio, Estado, Informe, Sesion};
+use optiframe_core::sistema::SistemaReal;
+use optiframe_core::{
     admin, backup, diagnostics, launcher, license, logger, power, priority, processes, watchdog,
     VERSION,
 };
 use std::path::PathBuf;
-use std::time::Duration;
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Fila {
-    pub modulo: String,
-    pub ajuste: String,
-    pub antes: String,
-    pub despues: String,
-    /// "sólida", "débil" o "placebo"
-    pub evidencia: String,
-}
+use std::time::{Duration, Instant};
 
 pub struct Diagnostico {
     pub ficha: Vec<(String, String)>,
@@ -31,15 +21,11 @@ pub struct Diagnostico {
     pub avisos: Vec<(bool, String)>,
 }
 
+/// Lo que hay que saber antes de aplicar.
 pub struct VistaPrevia {
     pub perfil: String,
-    /// Solo los ajustes que van a cambiar.
-    pub filas: Vec<Fila>,
-    pub alertas: Vec<String>,
     /// Motivo por el que todavía no se puede aplicar.
     pub bloqueo: Option<String>,
-    /// Hardware y perfil validados: alcanza con una única confirmación.
-    pub automatico: bool,
     pub modulos: Vec<String>,
 }
 
@@ -96,7 +82,7 @@ fn efecto_de(a: &Ajuste) -> Efecto {
     }
 }
 
-fn fase_de(e: &Option<Result<Estado, brouken_core::error::AppError>>) -> Fase {
+fn fase_de(e: &Option<Result<Estado, optiframe_core::error::AppError>>) -> Fase {
     match e {
         Some(Ok(Estado::Aplicado)) => Fase::Aplicada,
         Some(Ok(Estado::SinCambio)) => Fase::YaEstaba,
@@ -260,16 +246,6 @@ pub fn legible(c: &Cambio, valor: Option<&str>) -> String {
     }
 }
 
-fn fila(c: &Cambio, antes: Option<&str>) -> Fila {
-    Fila {
-        modulo: c.modulo.texto().to_string(),
-        ajuste: c.etiqueta.clone(),
-        antes: legible(c, antes),
-        despues: legible(c, Some(&c.valor)),
-        evidencia: c.evidencia.texto().to_string(),
-    }
-}
-
 fn real() -> Box<dyn session::Backend> {
     Box::new(SistemaReal)
 }
@@ -287,7 +263,6 @@ struct Preparado {
 
 /// Resultado de armar el plan.
 struct Armado {
-    ficha: Ficha,
     ruta_ini: PathBuf,
     modo: ModoRendimiento,
     perfil: profiles::Perfil,
@@ -301,6 +276,8 @@ pub struct MotorReal {
     ficha: Option<Ficha>,
     preparado: Option<Preparado>,
     vigia_lanzado: bool,
+    /// Última medición de programas, para no repetirla si es reciente (tarda 2 s).
+    medidos: Option<(Instant, Vec<processes::Pesado>)>,
     // Para el informe y el registro de sesiones.
     cambios: Vec<FilaCambio>,
     notas: Vec<String>,
@@ -313,8 +290,20 @@ impl MotorReal {
             ficha: None,
             preparado: None,
             vigia_lanzado: false,
+            medidos: None,
             cambios: Vec::new(),
             notas: Vec::new(),
+        }
+    }
+
+    fn pesados(&mut self) -> Vec<processes::Pesado> {
+        match &self.medidos {
+            Some((cuando, v)) if cuando.elapsed() < Duration::from_secs(30) => v.clone(),
+            _ => {
+                let v = processes::pesados(Duration::from_secs(2)).unwrap_or_default();
+                self.medidos = Some((Instant::now(), v.clone()));
+                v
+            }
         }
     }
 
@@ -335,7 +324,7 @@ impl MotorReal {
         let pruebas = historial::listar(cfg.multiplo_pico).unwrap_or_default();
         profiles::completar(&mut perfil, &mut cfg, &ficha, &pruebas);
         if cfg.completo {
-            let pesados = processes::pesados(Duration::from_secs(2)).unwrap_or_default();
+            let pesados = self.pesados();
             // Se baja a quien conviene según su tipo. Las llamadas y capturas que están
             // abiertas también se pasan al plan, que las deja sin tocar y lo avisa en la
             // lista ("protegido: es de llamadas").
@@ -347,7 +336,7 @@ impl MotorReal {
                     .map(|p| p.nombre.clone()),
             );
             // Este programa y su vigía no se bajan la prioridad a sí mismos.
-            nombres.retain(|n| !n.to_lowercase().starts_with("broukenfps"));
+            nombres.retain(|n| !n.to_lowercase().starts_with("optiframe"));
             nombres.sort_by_key(|n| n.to_lowercase());
             nombres.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
             cfg.procesos = nombres;
@@ -363,7 +352,6 @@ impl MotorReal {
             &mut omitidos,
         );
         Ok(Armado {
-            ficha,
             ruta_ini,
             modo: ini.modo_rendimiento(),
             perfil,
@@ -389,7 +377,7 @@ impl MotorReal {
         match inis.len() {
             0 => Err("No se encontró la configuración de Fortnite. Abrí el juego una vez para que la cree.".into()),
             1 => Ok(inis.remove(0)),
-            _ => Err("El programa se elevó con una cuenta distinta a la tuya y hay varios usuarios con Fortnite. Por ahora elegí el tuyo desde la consola (broukenfps-cli.exe).".into()),
+            _ => Err("El programa se elevó con una cuenta distinta a la tuya y hay varios usuarios con Fortnite. Por ahora elegí el tuyo desde la consola (optiframe-cli.exe).".into()),
         }
     }
 
@@ -419,6 +407,12 @@ impl MotorReal {
             })
             .collect();
         report::registrar_sesion(&self.datos_informe(), &inf);
+        // Sin nada pendiente, la tarea de inicio de sesión ya no hace falta.
+        if inf.pendientes.is_empty() {
+            if let Err(e) = watchdog::eliminar_tarea() {
+                logger::log("ADVERTENCIA", &format!("tarea de recuperación: {e}"));
+            }
+        }
         Fin {
             restaurados: inf.restaurados.len(),
             conservados: inf.conservados,
@@ -435,7 +429,7 @@ impl Motor for MotorReal {
             .and_then(|v| v.into_iter().next())
             .and_then(|p| fortnite_ini::cargar(&p).ok())
             .map(|i| i.modo_rendimiento());
-        let pesados = processes::pesados(Duration::from_secs(2)).unwrap_or_default();
+        let pesados = self.pesados();
         let estado = diagnostics::Estado {
             modo_rendimiento: modo,
             juego_abierto: processes::juego_abierto().unwrap_or(false),
@@ -480,98 +474,30 @@ impl Motor for MotorReal {
     }
 
     fn vista_previa(&mut self) -> Result<VistaPrevia, String> {
+        // Primero lo que haya quedado de antes: el plan se arma sobre los valores originales.
+        watchdog::preparar_journal(real).map_err(|e| {
+            format!("No se empieza otra sesión hasta restaurar lo anterior ({e}). Cerrá Fortnite y volvé a probar.")
+        })?;
         let Armado {
-            ficha,
             ruta_ini,
             modo,
             perfil,
             plan,
             omitidos,
+            ..
         } = self.armar()?;
-        let mut alertas = Vec::new();
-        let mut bloqueo = None;
-        match modo {
-            ModoRendimiento::Activo => {}
-            ModoRendimiento::Inactivo => {
-                bloqueo = Some("Fortnite no está en Modo Rendimiento, y este programa no lo cambia por vos. En el juego: Configuración > Video > Modo de renderizado > Rendimiento. Reiniciá el juego, cerralo y volvé a comprobar.".to_string())
-            }
-            ModoRendimiento::Desconocido => alertas.push(
-                "no se pudo determinar el modo de renderizado (la clave no está en tu archivo).".into(),
-            ),
-        }
-        if bloqueo.is_none() && juego_o_launcher() {
-            bloqueo = Some("Fortnite o el launcher de Epic están abiertos. La configuración del juego solo se edita con ambos cerrados: cerralos y volvé a comprobar.".into());
-        }
-
-        // Un programa de llamadas que se deja sin tocar es lo esperado: no obliga a confirmar
-        // módulo por módulo. Sí lo hace una clave que falta en el `.ini`.
-        let es_programa = |o: &String| {
-            o.split(": ")
-                .next()
-                .is_some_and(|n| n.to_lowercase().ends_with(".exe"))
+        let bloqueo = if modo == ModoRendimiento::Inactivo {
+            Some("Fortnite no está en Modo Rendimiento, y este programa no lo cambia por vos. En el juego: Configuración > Video > Modo de renderizado > Rendimiento. Reiniciá el juego, cerralo y volvé a comprobar.".to_string())
+        } else if juego_o_launcher() {
+            Some("Fortnite o el launcher de Epic están abiertos. La configuración del juego solo se edita con ambos cerrados: cerralos y volvé a comprobar.".into())
+        } else {
+            None
         };
-        let automatico = perfil.validado
-            && ficha.gpu_generacion.is_some()
-            && !omitidos.iter().any(|o| !es_programa(o));
-        alertas.extend(omitidos.iter().map(|o| match o.split_once(": ") {
-            Some((nombre, motivo)) => format!("{nombre}: {}.", motivo.trim_end_matches('.')),
-            None => format!("{o}."),
-        }));
-        if let Some(c) = plan.iter().find(|c| c.ajuste == Ajuste::Ifeo) {
-            alertas.push("Epic no tiene una postura oficial sobre cómo se cambia la prioridad de CPU. Podés desactivarlo en Configuración.".into());
-            if c.valor == priority::ALTA.to_string() {
-                alertas.push("la prioridad Alta con 2 núcleos puede quitarle CPU a otros procesos, incluido el anticheat.".into());
-            }
-        }
-        if plan.iter().any(|c| c.ajuste == Ajuste::Nvidia) {
-            alertas.push("el perfil de NVIDIA usa identificadores que no están verificados contra tu driver.".into());
-        }
-        if plan
-            .iter()
-            .any(|c| matches!(c.ajuste, Ajuste::IniSoloLectura { .. }))
-        {
-            alertas.push("con el archivo en solo lectura Fortnite no puede cambiar de modo ni guardar ajustes del menú durante la sesión.".into());
-        }
-
-        // Se muestran solo los ajustes que van a cambiar. Los programas en segundo plano
-        // van en una sola fila: pueden ser decenas de procesos.
-        let previas = Sesion::nueva(real(), PathBuf::new()).previsualizar(&plan);
-        let cambia = |(f, c): &(&session::Fila, &Cambio)| {
-            !f.actual
-                .as_deref()
-                .is_some_and(|a| a.eq_ignore_ascii_case(&c.valor))
-        };
-        let pares: Vec<(&session::Fila, &Cambio)> = previas.iter().zip(&plan).collect();
-        let (procesos, otros): (Vec<_>, Vec<_>) = pares
-            .into_iter()
-            .partition(|(_, c)| matches!(c.ajuste, Ajuste::Proceso { .. }));
-        let mut filas: Vec<Fila> = otros
-            .iter()
-            .filter(|p| cambia(p))
-            .map(|(f, c)| fila(c, f.actual.as_deref()))
-            .collect();
-        let mut programas: Vec<&str> = procesos
-            .iter()
-            .filter_map(|(_, c)| match &c.ajuste {
-                Ajuste::Proceso { nombre, .. } => Some(nombre.as_str()),
-                _ => None,
-            })
-            .collect();
-        programas.sort_by_key(|n| n.to_lowercase());
-        programas.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
-        if let Some((_, primero)) = procesos.first() {
-            filas.push(Fila {
-                modulo: primero.modulo.texto().to_string(),
-                ajuste: format!("Bajar la prioridad de {} programas", programas.len()),
-                antes: "Normal".into(),
-                despues: "Según su tipo".into(),
-                evidencia: primero.evidencia.texto().to_string(),
-            });
-        }
         let mut modulos: Vec<String> = Vec::new();
-        for f in &filas {
-            if !modulos.contains(&f.modulo) {
-                modulos.push(f.modulo.clone());
+        for c in &plan {
+            let m = c.modulo.texto().to_string();
+            if !modulos.contains(&m) {
+                modulos.push(m);
             }
         }
         let vista = VistaPrevia {
@@ -580,10 +506,7 @@ impl Motor for MotorReal {
                 perfil.nombre,
                 etiqueta_legible(perfil.etiqueta())
             ),
-            filas,
-            alertas,
             bloqueo,
-            automatico,
             modulos,
         };
         self.preparado = Some(Preparado {
@@ -597,7 +520,7 @@ impl Motor for MotorReal {
 
     fn aplicar(&mut self, modulos: &[String]) -> Result<Inicio, String> {
         let Some(p) = &self.preparado else {
-            return Err("Primero hay que abrir la vista previa.".into());
+            return Err("Primero hay que armar el plan.".into());
         };
         if juego_o_launcher() {
             return Err(
@@ -622,6 +545,11 @@ impl Motor for MotorReal {
         })?;
 
         session::activar(Sesion::nueva(real(), journal));
+        if let Err(e) = watchdog::proteger_reinicio() {
+            avisos.push(format!(
+                "Si se apaga la PC, abrí el programa para restaurar ({e})."
+            ));
+        }
         if !self.vigia_lanzado {
             match watchdog::lanzar() {
                 Ok(()) => self.vigia_lanzado = true,
@@ -748,7 +676,7 @@ mod tests {
         assert_eq!(abreviar("ssd"), "ssd");
     }
 
-    use brouken_core::session::{Evidencia, Modulo};
+    use optiframe_core::session::{Evidencia, Modulo};
 
     fn cambio(modulo: Modulo, etiqueta: &str, ajuste: Ajuste, valor: &str) -> Cambio {
         Cambio {

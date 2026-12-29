@@ -1,6 +1,6 @@
-//! Módulo NVIDIA, detrás del trait `GpuVendor`. Ajusta tres valores del perfil "Fortnite" del
+//! Módulo NVIDIA, detrás del trait `GpuVendor`. Ajusta unos pocos valores del perfil "Fortnite" del
 //! driver con NVIDIA Profile Inspector (herramienta oficial de Orbmu2k, licencia MIT, incluida
-//! dentro del programa y extraída a la carpeta de datos; ver THIRD_PARTY.md).
+//! dentro del programa y extraída a Archivos de programa; ver THIRD_PARTY.md).
 //!
 //! Flujo verificado en una PC real (GTX 1050): se exporta el estado actual, se toma el perfil
 //! que NVIDIA ya trae para Fortnite, se cambian solo nuestros ajustes y se vuelve a importar;
@@ -10,7 +10,7 @@
 //! herramienta equivalente: no hay módulo.
 use crate::error::{AppError, Res};
 use crate::hardware::Fabricante;
-use crate::lista_blanca::dir_datos;
+use crate::lista_blanca::{dir_datos, dir_protegida};
 use crate::processes;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -24,7 +24,8 @@ const PI_CONFIG: &[u8] =
 const NOMBRE_EXE: &str = "nvidiaProfileInspector.exe";
 const CARPETA: &str = "nvidia";
 const MARCA: &str = "nvidia_aplicado.txt";
-const NIP: &str = "broukenfps_fortnite.nip";
+const RESTAURAR: &str = "restaurar.nip";
+const NIP: &str = "optiframe_fortnite.nip";
 /// Ejecutable del juego, en minúsculas como lo guarda el driver.
 const EXE_JUEGO: &str = "fortniteclient-win64-shipping.exe";
 
@@ -198,9 +199,10 @@ pub fn contenido_nip() -> String {
 
 // ---------------------------------------------------------------- herramienta
 
-/// Extrae la herramienta a la carpeta de datos (si falta o cambió) y devuelve la carpeta.
+/// Extrae la herramienta (si falta o no es idéntica) y devuelve la carpeta. Va en Archivos
+/// de programa porque se ejecuta como administrador: nadie sin permisos debe poder cambiarla.
 fn preparar() -> Res<PathBuf> {
-    let dir = dir_datos()?.join(CARPETA);
+    let dir = dir_protegida()?.join(CARPETA);
     std::fs::create_dir_all(&dir)
         .map_err(AppError::io("crear la carpeta de la herramienta de NVIDIA"))?;
     for (nombre, bytes) in [
@@ -209,8 +211,7 @@ fn preparar() -> Res<PathBuf> {
         ("nvidiaProfileInspector.exe.config", PI_CONFIG),
     ] {
         let ruta = dir.join(nombre);
-        let igual = std::fs::metadata(&ruta).ok().map(|m| m.len()) == Some(bytes.len() as u64);
-        if !igual {
+        if std::fs::read(&ruta).ok().as_deref() != Some(bytes) {
             std::fs::write(&ruta, bytes)
                 .map_err(AppError::io("extraer la herramienta de NVIDIA"))?;
         }
@@ -298,7 +299,7 @@ pub fn aplicado() -> Res<bool> {
     Ok(marca()?.is_file())
 }
 
-/// Aplica los tres ajustes al perfil de Fortnite del driver y comprueba que quedaron. Antes de
+/// Aplica los ajustes al perfil de Fortnite del driver y comprueba que quedaron. Antes de
 /// importar deja guardado el archivo que lo restaura; si la comprobación falla, restaura.
 pub fn aplicar() -> Res<()> {
     let dir = preparar()?;
@@ -310,11 +311,10 @@ pub fn aplicar() -> Res<()> {
         .iter()
         .map(|(_, id, _, defecto)| (*id, valor_de(&bloque, *id).unwrap_or(*defecto)))
         .collect();
-    let restaurar_nip = dir.join("restaurar.nip");
+    let restaurar_nip = dir.join(RESTAURAR);
     std::fs::write(&restaurar_nip, armar_nip(&parchear(&bloque, &volver)))
         .map_err(AppError::io("guardar el archivo para restaurar NVIDIA"))?;
-    std::fs::write(marca()?, restaurar_nip.to_string_lossy().as_bytes())
-        .map_err(AppError::io("registrar el respaldo de NVIDIA"))?;
+    std::fs::write(marca()?, "").map_err(AppError::io("registrar el respaldo de NVIDIA"))?;
     let aplicar_nip = dir.join("aplicar.nip");
     std::fs::write(
         &aplicar_nip,
@@ -342,10 +342,15 @@ pub fn aplicar() -> Res<()> {
 /// Importa el perfil con los valores originales.
 pub fn restaurar() -> Res<()> {
     let marca = marca()?;
-    let Ok(archivo) = std::fs::read_to_string(&marca) else {
+    if !marca.is_file() {
         return Ok(());
-    };
-    ejecutar(&["-silentImport", archivo.trim()])?;
+    }
+    let mut archivo = preparar()?.join(RESTAURAR);
+    if !archivo.is_file() {
+        // Aplicado con la versión 0.1.0, que lo guardaba en la carpeta de datos.
+        archivo = dir_datos()?.join(CARPETA).join(RESTAURAR);
+    }
+    ejecutar(&["-silentImport", &archivo.to_string_lossy()])?;
     std::fs::remove_file(&marca).map_err(AppError::io("borrar la marca de NVIDIA"))
 }
 
@@ -438,7 +443,7 @@ mod tests {
     }
 
     /// Prueba manual en una PC con NVIDIA y Fortnite cerrado: aplica, comprueba y restaura de
-    /// verdad con la herramienta incluida. `cargo test -p brouken-core ciclo_real -- --ignored`.
+    /// verdad con la herramienta incluida. `cargo test -p optiframe-core ciclo_real -- --ignored`.
     #[test]
     #[ignore]
     fn ciclo_real_aplica_y_restaura() {

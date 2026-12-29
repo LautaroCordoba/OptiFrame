@@ -1,4 +1,4 @@
-//! Núcleo de BroukenFPS: toda la lógica, la seguridad (journal, vigía, restauración)
+//! Núcleo de OptiFrame: toda la lógica, la seguridad (journal, vigía, restauración)
 //! y la medición. No depende de ninguna interfaz: la CLI y la GUI solo consumen esta API.
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
@@ -13,6 +13,7 @@ pub mod features;
 pub mod fortnite_ini;
 pub mod hardware;
 pub mod historial;
+pub mod instancia;
 pub mod launcher;
 pub mod license;
 pub mod lista_blanca;
@@ -27,7 +28,6 @@ pub mod profiles;
 pub mod report;
 pub mod session;
 pub mod sistema;
-pub mod telemetry;
 pub mod watchdog;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

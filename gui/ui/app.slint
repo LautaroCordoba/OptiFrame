@@ -1,14 +1,13 @@
-// Ventana principal de BroukenFPS.
+// Ventana principal de OptiFrame.
 import { Tema, Iconos, Icono, Boton, Casilla, Panel, Encabezado, Grano } from "tema.slint";
-import { Estado, Fila, Dato, Aviso, Opcion, Optim, Prueba } from "estado.slint";
+import { Estado, Dato, Aviso, Optim, Prueba } from "estado.slint";
 import { Arte, Ascii } from "ascii.slint";
 import { BarraSuperior } from "barra_superior.slint";
 import { PantallaSesion } from "sesion.slint";
 import { PantallaDiagnostico } from "diagnostico.slint";
-import { VistaPrevia } from "vista_previa.slint";
 import { PantallaHistorial } from "historial.slint";
 
-export { Estado, Tema, Iconos, Fila, Dato, Aviso, Opcion, Optim, Prueba }
+export { Estado, Tema, Iconos, Dato, Aviso, Optim, Prueba }
 
 component PantallaConfiguracion inherits VerticalLayout {
     spacing: 0px;
@@ -75,7 +74,7 @@ component PantallaConfiguracion inherits VerticalLayout {
 }
 
 export component App inherits Window {
-    title: "BroukenFPS";
+    title: "OptiFrame · Optimizador para Fortnite";
     preferred-width: 1120px;
     preferred-height: 720px;
     min-width: 940px;
@@ -127,8 +126,6 @@ export component App inherits Window {
             }
         }
     }
-
-    if Estado.vp-visible: VistaPrevia { }
 
     // Cerrar la ventana con una sesión activa: confirmar antes de salir y restaurar.
     if Estado.confirmar-salida: Rectangle {

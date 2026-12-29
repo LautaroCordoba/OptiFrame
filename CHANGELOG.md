@@ -3,7 +3,38 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 proyecto usa [SemVer](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [0.1.1] - 2026-12-29
+
+### Más rápido
+
+- El historial se lee repartido entre los núcleos y cada sesión se calcula una sola vez.
+- La cantidad de módulos de RAM se lee de la tabla SMBIOS, sin abrir PowerShell.
+- La ventana ya no mide dos veces seguidas los programas en segundo plano.
+
+### Cambiado de nombre
+
+- El programa pasa a llamarse **OptiFrame · Optimizador para Fortnite** (antes BroukenFPS).
+  Los ejecutables son `optiframe.exe` y `optiframe-cli.exe`. Para conservar el historial y la
+  configuración, poné el nuevo en la misma carpeta que el anterior.
+
+### Corregido
+
+- La tarea de recuperación quedaba creada después de cerrar una sesión con normalidad.
+- Abrir el programa con otra copia ya abierta deshacía la sesión activa. Ahora solo puede
+  haber una.
+- Una sesión nueva podía pisar los valores originales que habían quedado sin restaurar. Ahora
+  no empieza hasta restaurarlos.
+- Seguridad: las herramientas de Windows se llaman con su ruta completa, las DLL se cargan solo
+  desde System32 y la herramienta de NVIDIA se extrae en Archivos de programa y se compara
+  entera antes de usarla.
+- Con otra cuenta de administrador ya no se escribe la preferencia de GPU en la cuenta
+  equivocada.
+
+### Cambiado
+
+- La tarea de recuperación al iniciar sesión de Windows es automática mientras hay una sesión y
+  ejecuta una copia en Archivos de programa. Se quitó la opción de la consola.
+- La ventana ya no muestra vista previa en ningún hardware.
 
 ## [0.1.0] - 2026-12-29
 

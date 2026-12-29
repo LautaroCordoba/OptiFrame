@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, TryLockError};
 use std::time::Duration;
 
-const CABECERA: &str = "#broukenfps-journal 1";
+const CABECERA: &str = "#optiframe-journal 1";
 
 /// Un ajuste reversible del sistema. Los datos alcanzan para restaurarlo desde el journal.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -556,7 +556,7 @@ pub(crate) mod tests {
 
     pub fn journal_temporal(nombre: &str) -> PathBuf {
         let d =
-            std::env::temp_dir().join(format!("broukenfps-test-{}-{nombre}", std::process::id()));
+            std::env::temp_dir().join(format!("optiframe-test-{}-{nombre}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let j = d.join("session.txt");
         let _ = std::fs::remove_file(&j);

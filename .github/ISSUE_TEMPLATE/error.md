@@ -4,7 +4,7 @@ about: Algo no funcionó o no se restauró
 labels: bug
 ---
 
-**Versión de BroukenFPS:**
+**Versión de OptiFrame:**
 
 **Versión de Windows** (por ejemplo, Windows 10 22H2, compilación 19045):
 

@@ -1,6 +1,6 @@
 [package]
-name = "brouken-cli"
-description = "Interfaz de consola de BroukenFPS"
+name = "optiframe-cli"
+description = "Interfaz de consola de OptiFrame"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,11 +12,11 @@ build = "build.rs"
 workspace = true
 
 [[bin]]
-name = "broukenfps-cli"
+name = "optiframe-cli"
 path = "src/main.rs"
 
 [dependencies]
-brouken-core = { path = "../core" }
+optiframe-core = { path = "../core" }
 
 [dependencies.windows-sys]
 version = "0.59"

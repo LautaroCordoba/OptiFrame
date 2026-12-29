@@ -3,7 +3,7 @@
 //! Nunca se cierra un proceso ni se toca un servicio, salvo cuando el usuario toca "Abrir
 //! Fortnite" con el juego o el launcher abiertos: ahí `cerrar_juego_y_launcher` los cierra.
 use crate::error::{AppError, Res};
-use crate::lista_blanca::de_ancho;
+use crate::lista_blanca::{carpeta_conocida, de_ancho};
 use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -470,6 +470,22 @@ pub fn ejecutar(programa: &str, args: &[&str], limite: Duration) -> Res<(Option<
     ejecutar_en(None, programa, args, limite)
 }
 
+/// Ruta completa de un programa de Windows. Llamado solo por el nombre, Windows busca antes
+/// junto al .exe, y un archivo puesto ahí correría como administrador.
+pub fn ruta_de_sistema(programa: &str) -> Res<std::path::PathBuf> {
+    use windows_sys::Win32::UI::Shell::{FOLDERID_System, FOLDERID_Windows};
+    if std::path::Path::new(programa).is_absolute() {
+        return Ok(programa.into());
+    }
+    Ok(match programa {
+        "explorer.exe" => carpeta_conocida(&FOLDERID_Windows)?.join(programa),
+        "powershell.exe" => carpeta_conocida(&FOLDERID_System)?
+            .join(r"WindowsPowerShell\v1.0")
+            .join(programa),
+        _ => carpeta_conocida(&FOLDERID_System)?.join(programa),
+    })
+}
+
 /// Igual que `ejecutar`, con carpeta de trabajo opcional.
 pub fn ejecutar_en(
     carpeta: Option<&std::path::Path>,
@@ -477,7 +493,7 @@ pub fn ejecutar_en(
     args: &[&str],
     limite: Duration,
 ) -> Res<(Option<i32>, String)> {
-    let mut orden = Command::new(programa);
+    let mut orden = Command::new(ruta_de_sistema(programa)?);
     if let Some(c) = carpeta {
         orden.current_dir(c);
     }
@@ -602,6 +618,14 @@ mod tests {
     fn listar_incluye_al_proceso_propio() {
         let propio = std::process::id();
         assert!(listar().unwrap().iter().any(|p| p.pid == propio));
+    }
+
+    #[test]
+    fn las_herramientas_de_windows_van_con_ruta_completa() {
+        for p in ["powershell.exe", "schtasks.exe", "explorer.exe"] {
+            let ruta = ruta_de_sistema(p).unwrap();
+            assert!(ruta.is_absolute() && ruta.is_file(), "{}", ruta.display());
+        }
     }
 
     #[test]

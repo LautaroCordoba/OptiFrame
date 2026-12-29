@@ -6,7 +6,10 @@ use crate::error::{AppError, Res};
 use crate::lista_blanca::dir_datos;
 use crate::metrics::{estadisticas, Stats};
 use crate::partida::Fase;
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::SystemTime;
 
 /// Una partida cuenta si dura al menos esto (frames): descarta cargas y mapas de un instante.
 const MIN_FRAMES_PARTIDA: usize = 600;
@@ -336,34 +339,84 @@ fn analizar(muestras: &[(f64, Fase)], multiplo_pico: f64) -> (Tramo, Tramo, Tram
 
 /// Pruebas guardadas, la más nueva primero. Los archivos ilegibles se omiten.
 pub fn listar(multiplo_pico: f64) -> Res<Vec<Prueba>> {
-    let mut v: Vec<Prueba> = std::fs::read_dir(carpeta()?)
+    let archivos: Vec<PathBuf> = std::fs::read_dir(carpeta()?)
         .map_err(AppError::io("leer la carpeta de pruebas"))?
         .filter_map(|e| e.ok())
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "csv"))
-        .filter_map(|archivo| {
-            let nombre = archivo.file_stem()?.to_string_lossy().to_string();
-            let (fecha, proceso, con_optimizacion) = partir_nombre(&nombre);
-            let (muestras, optimizaciones, parametros) =
-                leer_con_datos(&std::fs::read_to_string(&archivo).ok()?);
-            let (todo, lobby, partida, partidas) = analizar(&muestras, multiplo_pico);
-            todo.stats.as_ref()?;
-            Some(Prueba {
-                fecha: fecha_legible(fecha),
-                proceso: proceso.to_string(),
-                con_optimizacion,
-                todo,
-                lobby,
-                partida,
-                partidas,
-                optimizaciones,
-                parametros,
-                archivo,
-            })
-        })
         .collect();
+    // La primera lectura reparte los archivos entre los núcleos; las siguientes solo leen los
+    // nuevos o cambiados.
+    let hilos = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let parte = archivos.len().div_ceil(hilos).max(1);
+    let mut v: Vec<Prueba> = std::thread::scope(|s| {
+        let hilos: Vec<_> = archivos
+            .chunks(parte)
+            .map(|c| {
+                s.spawn(move || {
+                    c.iter()
+                        .filter_map(|a| resumen(a, multiplo_pico))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        hilos
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
+    });
     v.sort_by(|a, b| b.fecha.cmp(&a.fecha));
     Ok(v)
+}
+
+/// Tamaño, fecha de modificación y múltiplo de pico: si cambia algo, se vuelve a calcular.
+type Marca = (u64, SystemTime, u64);
+
+type Resumenes = HashMap<PathBuf, (Marca, Option<Prueba>)>;
+
+static RESUMENES: Mutex<Option<Resumenes>> = Mutex::new(None);
+
+fn resumen(archivo: &Path, multiplo_pico: f64) -> Option<Prueba> {
+    let m = std::fs::metadata(archivo).ok()?;
+    let marca = (m.len(), m.modified().ok()?, multiplo_pico.to_bits());
+    if let Some((vista, p)) = RESUMENES
+        .lock()
+        .ok()?
+        .get_or_insert_with(HashMap::new)
+        .get(archivo)
+    {
+        if *vista == marca {
+            return p.clone();
+        }
+    }
+    let p = analizar_archivo(archivo, multiplo_pico);
+    RESUMENES
+        .lock()
+        .ok()?
+        .get_or_insert_with(HashMap::new)
+        .insert(archivo.to_path_buf(), (marca, p.clone()));
+    p
+}
+
+fn analizar_archivo(archivo: &Path, multiplo_pico: f64) -> Option<Prueba> {
+    let nombre = archivo.file_stem()?.to_string_lossy().to_string();
+    let (fecha, proceso, con_optimizacion) = partir_nombre(&nombre);
+    let (muestras, optimizaciones, parametros) =
+        leer_con_datos(&std::fs::read_to_string(archivo).ok()?);
+    let (todo, lobby, partida, partidas) = analizar(&muestras, multiplo_pico);
+    todo.stats.as_ref()?;
+    Some(Prueba {
+        fecha: fecha_legible(fecha),
+        proceso: proceso.to_string(),
+        con_optimizacion,
+        todo,
+        lobby,
+        partida,
+        partidas,
+        optimizaciones,
+        parametros,
+        archivo: archivo.to_path_buf(),
+    })
 }
 
 #[cfg(test)]

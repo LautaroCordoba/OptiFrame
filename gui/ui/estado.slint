@@ -1,14 +1,6 @@
 // Estado compartido entre Rust y las pantallas. Rust lo llena solo con datos reales
 // (o con el backend simulado, marcado "Datos de ejemplo"); nada está fijo en la interfaz.
 
-export struct Fila {
-    ajuste: string,
-    antes: string,
-    despues: string,
-    // "sólida", "débil" o "placebo"
-    evidencia: string,
-}
-
 // Una optimización de la lista. `fase`: "inactiva", "aplicada", "ya" (ya estaba así) o
 // "no" (no aplicada, con `motivo`). `al-abrir`: se nota cuando se abre el juego.
 export struct Optim {
@@ -40,11 +32,6 @@ export struct Dato {
 export struct Aviso {
     alerta: bool,
     texto: string,
-}
-
-export struct Opcion {
-    nombre: string,
-    activo: bool,
 }
 
 export global Estado {
@@ -87,23 +74,11 @@ export global Estado {
     in property <[Dato]> ficha;
     in property <[Aviso]> avisos;
 
-    // Vista previa
-    in-out property <bool> vp-visible: false;
-    in property <[Fila]> vp-filas;
-    in property <[string]> vp-alertas;
-    // Motivo por el que todavía no se puede aplicar (juego abierto, modo de renderizado).
-    in property <string> vp-bloqueo;
-    in-out property <bool> vp-por-modulo: false;
-    in-out property <[Opcion]> vp-modulos;
-
     // El usuario volvió a usar la ventana: reanuda la animación si estaba detenida.
     callback despertar();
     callback iniciar();
     callback iniciar-y-abrir();
     callback abrir-juego();
-    callback aplicar();
-    callback cancelar();
-    callback reintentar();
     callback detener();
     callback minimizar();
     callback revertir();

@@ -1,9 +1,9 @@
-//! BroukenFPS, interfaz gráfica. Subsistema de ventanas: sin consola, de modo que el
+//! OptiFrame, interfaz gráfica. Subsistema de ventanas: sin consola, de modo que el
 //! proceso vigía (`--watchdog`) y la recuperación (`--recover`) nunca muestran nada.
 //!
 //! El trabajo lento (diagnóstico, punto de restauración, mediciones) corre en un hilo
 //! aparte y le manda los resultados a la ventana. La seguridad (journal, vigía,
-//! restauración) vive en `brouken_core` y no depende de que la ventana responda.
+//! restauración) vive en `optiframe_core` y no depende de que la ventana responda.
 #![windows_subsystem = "windows"]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
@@ -14,10 +14,12 @@ mod medicion;
 mod motor;
 mod simulado;
 
-use brouken_core::session::{self, Backend};
-use brouken_core::sistema::SistemaReal;
-use brouken_core::{admin, historial, lista_blanca, logger, processes, watchdog, VERSION};
 use motor::{Fin, Motor};
+use optiframe_core::session::{self, Backend};
+use optiframe_core::sistema::SistemaReal;
+use optiframe_core::{
+    admin, historial, instancia, lista_blanca, logger, processes, watchdog, VERSION,
+};
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, VecModel};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -50,13 +52,10 @@ enum Orden {
     /// Lista de optimizaciones sin aplicar nada (se muestran como inactivas).
     Catalogo,
     /// `abrir`: al terminar de aplicar, abrir Fortnite.
-    VistaPrevia {
+    Iniciar {
         abrir: bool,
     },
     AbrirJuego,
-    Reintentar,
-    Cancelar,
-    Aplicar(Vec<String>),
     Detener,
     Revertir,
     JuegoArranco,
@@ -93,19 +92,6 @@ fn plural(n: usize, uno: &str, varios: &str, tramo: &historial::Tramo) -> String
 
 fn modelo<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
-}
-
-fn filas(v: &[motor::Fila]) -> ModelRc<Fila> {
-    modelo(
-        v.iter()
-            .map(|f| Fila {
-                ajuste: f.ajuste.as_str().into(),
-                antes: f.antes.as_str().into(),
-                despues: f.despues.as_str().into(),
-                evidencia: f.evidencia.as_str().into(),
-            })
-            .collect(),
-    )
 }
 
 fn optims(v: &[motor::Optimizacion]) -> ModelRc<Optim> {
@@ -202,16 +188,11 @@ impl Trabajador {
         match orden {
             Orden::Diagnosticar => self.diagnosticar(),
             Orden::Catalogo => self.catalogo(),
-            Orden::VistaPrevia { abrir } => {
+            Orden::Iniciar { abrir } => {
                 self.abrir_al_aplicar = abrir;
-                self.vista_previa();
+                self.iniciar();
             }
             Orden::AbrirJuego => self.abrir_juego(),
-            Orden::Reintentar => self.vista_previa(),
-            Orden::Cancelar => {
-                self.abrir_al_aplicar = false;
-            }
-            Orden::Aplicar(modulos) => self.aplicar(modulos),
             Orden::Detener => {
                 let fin = self.motor.detener();
                 self.tras_detener(fin);
@@ -249,9 +230,11 @@ impl Trabajador {
             }
             Orden::AbrirPruebas => {
                 if let Ok(d) = lista_blanca::dir_datos() {
-                    let _ = std::process::Command::new("explorer")
-                        .arg(d.join("pruebas"))
-                        .spawn();
+                    if let Ok(explorador) = processes::ruta_de_sistema("explorer.exe") {
+                        let _ = std::process::Command::new(explorador)
+                            .arg(d.join("pruebas"))
+                            .spawn();
+                    }
                 }
             }
             Orden::GuardarNvidia(v) => {
@@ -460,7 +443,7 @@ impl Trabajador {
         self.abrir_juego();
     }
 
-    fn vista_previa(&mut self) {
+    fn iniciar(&mut self) {
         // "Abrir Fortnite" con el juego o el launcher abiertos: se cierran para abrirlos de cero.
         if self.abrir_al_aplicar && processes::juego_o_launcher_abierto() {
             self.mensaje("Cerrando Fortnite y el launcher de Epic…".into(), false);
@@ -477,39 +460,19 @@ impl Trabajador {
             }
         }
         match self.motor.vista_previa() {
-            // Hardware y perfil validados: se aplica directo, sin diálogo. La lista de
-            // optimizaciones ya muestra qué cambia.
-            Ok(v) if v.automatico => {
-                if let Some(motivo) = v.bloqueo.filter(|b| !b.is_empty()) {
+            Ok(v) => {
+                if let Some(motivo) = v.bloqueo {
+                    self.abrir_al_aplicar = false;
                     return self.mensaje(motivo, true);
                 }
                 let perfil = v.perfil;
                 self.en_ui(move |app| app.global::<Estado>().set_perfil(perfil.into()));
                 self.aplicar(v.modulos);
             }
-            Ok(v) => self.en_ui(move |app| {
-                let e = app.global::<Estado>();
-                e.set_vp_filas(filas(&v.filas));
-                e.set_perfil(v.perfil.into());
-                e.set_vp_alertas(modelo(
-                    v.alertas.iter().map(|a| a.as_str().into()).collect(),
-                ));
-                e.set_vp_bloqueo(v.bloqueo.unwrap_or_default().into());
-                // Hardware o perfil no validado: confirmación módulo por módulo obligatoria.
-                e.set_vp_por_modulo(!v.automatico);
-                e.set_vp_modulos(modelo(
-                    v.modulos
-                        .iter()
-                        .map(|m| Opcion {
-                            nombre: m.as_str().into(),
-                            activo: true,
-                        })
-                        .collect(),
-                ));
-                e.set_mensaje("".into());
-                e.set_vp_visible(true);
-            }),
-            Err(m) => self.mensaje(m, true),
+            Err(m) => {
+                self.abrir_al_aplicar = false;
+                self.mensaje(m, true);
+            }
         }
     }
 
@@ -529,7 +492,6 @@ impl Trabajador {
                     let e = app.global::<Estado>();
                     e.set_vigia(inicio.vigia);
                     e.set_sesion_activa(true);
-                    e.set_vp_visible(false);
                     e.set_pagina(0);
                     e.set_mensaje(inicio.avisos.join(" ").into());
                     e.set_mensaje_error(!inicio.avisos.is_empty());
@@ -540,11 +502,8 @@ impl Trabajador {
                     self.abrir_juego();
                 }
             }
-            // Si hay diálogo abierto el error se ve ahí; si se aplicó directo, en la pantalla.
             Err(m) => {
                 self.abrir_al_aplicar = false;
-                let texto = m.clone();
-                self.en_ui(move |app| app.global::<Estado>().set_vp_bloqueo(texto.into()));
                 self.mensaje(m, true);
             }
         }
@@ -649,7 +608,7 @@ fn instalar_panic_hook() {
                 format!("{}:{}", archivo.unwrap_or_default(), l.line())
             })
             .unwrap_or_default();
-        let reporte = format!("{} BroukenFPS {VERSION} panic en {lugar}", logger::ahora());
+        let reporte = format!("{} OptiFrame {VERSION} panic en {lugar}", logger::ahora());
         logger::log("ERROR", &reporte);
         if let Ok(d) = lista_blanca::dir_datos() {
             let _ = std::fs::write(d.join("panic.txt"), &reporte);
@@ -696,6 +655,7 @@ fn main() {
         }
         return;
     }
+    admin::dll_solo_del_sistema();
     instalar_panic_hook();
     let escena = valor("--demo");
     let demo = escena.is_some();
@@ -704,6 +664,12 @@ fn main() {
     if !demo {
         if !admin::es_admin() {
             return bandeja::error_fatal("Se necesitan privilegios de administrador. Abrí el programa con \"Ejecutar como administrador\".");
+        }
+        if !instancia::tomar() {
+            if valor("--recover").is_none() && !bandeja::mostrar_otra() {
+                bandeja::error_fatal("OptiFrame ya está abierto.");
+            }
+            return;
         }
         // Cierre sucio de una sesión anterior: restaurar PRIMERO.
         match watchdog::recuperar(real, false) {
@@ -747,10 +713,9 @@ fn main() {
             let _ = tx.send(orden());
         }
     };
-    e.on_iniciar(enviar(|| Orden::VistaPrevia { abrir: false }));
-    e.on_iniciar_y_abrir(enviar(|| Orden::VistaPrevia { abrir: true }));
+    e.on_iniciar(enviar(|| Orden::Iniciar { abrir: false }));
+    e.on_iniciar_y_abrir(enviar(|| Orden::Iniciar { abrir: true }));
     e.on_abrir_juego(enviar(|| Orden::AbrirJuego));
-    e.on_reintentar(enviar(|| Orden::Reintentar));
     e.on_detener(enviar(|| Orden::Detener));
     e.on_revertir(enviar(|| Orden::Revertir));
     e.on_analizar(enviar(|| Orden::Diagnosticar));
@@ -791,30 +756,6 @@ fn main() {
         let tx = tx.clone();
         move |v| {
             let _ = tx.send(Orden::GuardarMinimizar(v));
-        }
-    });
-    e.on_cancelar({
-        let (tx, ui) = (tx.clone(), app.as_weak());
-        move || {
-            if let Some(app) = ui.upgrade() {
-                app.global::<Estado>().set_vp_visible(false);
-            }
-            let _ = tx.send(Orden::Cancelar);
-        }
-    });
-    e.on_aplicar({
-        let (tx, ui) = (tx.clone(), app.as_weak());
-        move || {
-            let Some(app) = ui.upgrade() else { return };
-            let e = app.global::<Estado>();
-            let todos = !e.get_vp_por_modulo();
-            let modulos = e
-                .get_vp_modulos()
-                .iter()
-                .filter(|m| todos || m.activo)
-                .map(|m| m.nombre.to_string())
-                .collect();
-            let _ = tx.send(Orden::Aplicar(modulos));
         }
     });
     // Salir = restaurar y cerrar. La restauración es rápida y no depende de la ventana.
@@ -865,24 +806,12 @@ fn main() {
     let _ = tx.send(Orden::Catalogo);
 
     // Escenas de ejemplo para revisar el diseño:
-    // --demo [activa|jugando|vista|diagnostico|lista]
-    let todos = || {
-        vec![
-            "Energía".to_string(),
-            "Prioridad de CPU".into(),
-            "Fortnite (.ini)".into(),
-            "Procesos en segundo plano".into(),
-            "NVIDIA".into(),
-        ]
-    };
-    let vista = || Orden::VistaPrevia { abrir: false };
+    // --demo [activa|jugando|diagnostico|lista]
     match escena.as_deref() {
-        Some("vista") => drop(tx.send(vista())),
         Some("activa" | "jugando" | "lista") => {
             e.set_lista_abierta(escena.as_deref() == Some("lista"));
             e.set_juego_abierto(escena.as_deref() == Some("jugando"));
-            let _ = tx.send(vista());
-            let _ = tx.send(Orden::Aplicar(todos()));
+            let _ = tx.send(Orden::Iniciar { abrir: false });
         }
         Some("diagnostico") => e.set_pagina(1),
         _ => {}

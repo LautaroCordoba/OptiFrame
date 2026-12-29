@@ -26,17 +26,17 @@ jobs:
       - name: SHA256
         shell: pwsh
         run: |
-          Get-FileHash target\release\broukenfps.exe, target\release\broukenfps-cli.exe -Algorithm SHA256 |
+          Get-FileHash target\release\optiframe.exe, target\release\optiframe-cli.exe -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } |
             Tee-Object -FilePath target\release\SHA256SUMS.txt
       # Los .exe no están firmados: antivirus y SmartScreen pueden dar falsos positivos.
       # Para distribuirlos en serio hace falta un certificado de firma de código.
       - uses: actions/upload-artifact@v4
         with:
-          name: broukenfps-windows-x64
+          name: optiframe-windows-x64
           path: |
-            target/release/broukenfps.exe
-            target/release/broukenfps-cli.exe
+            target/release/optiframe.exe
+            target/release/optiframe-cli.exe
             target/release/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -57,7 +57,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: broukenfps-windows-x64
+          name: optiframe-windows-x64
       - uses: actions/download-artifact@v4
         with:
           name: licencias
@@ -67,8 +67,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "BroukenFPS $GITHUB_REF_NAME" \
-            --notes "Ejecutables sin firmar: antivirus y SmartScreen pueden dar falsos positivos. Verificá el SHA256 con SHA256SUMS.txt. Mirá CHANGELOG.md y README.md antes de usarlos. Made with Slint (https://slint.dev)." \
-            broukenfps.exe broukenfps-cli.exe SHA256SUMS.txt \
+            --title "OptiFrame $GITHUB_REF_NAME · Optimizador para Fortnite" \
+            --notes "Ejecutables sin firmar: antivirus y SmartScreen pueden dar falsos positivos. Verificá el SHA256 con SHA256SUMS.txt. Mirá CHANGELOG.md y README.md antes de usarlos. Proyecto independiente, no afiliado a Epic Games ni a NVIDIA. Made with Slint (https://slint.dev)." \
+            optiframe.exe optiframe-cli.exe SHA256SUMS.txt \
             licencias/LICENSE licencias/THIRD_PARTY.md \
             "licencias/herramientas/nvidiaProfileInspector/LICENSE.txt#NVIDIA-Profile-Inspector-LICENSE.txt"

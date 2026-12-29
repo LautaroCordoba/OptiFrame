@@ -9,6 +9,9 @@ use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 use windows_sys::Win32::Security::{
     GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
 };
+use windows_sys::Win32::System::LibraryLoader::{
+    SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32,
+};
 use windows_sys::Win32::System::RemoteDesktop::{
     WTSFreeMemory, WTSQuerySessionInformationW, WTSUserName, WTS_CURRENT_SESSION,
 };
@@ -44,6 +47,13 @@ pub fn exigir_admin() -> Res<()> {
     } else {
         Err(AppError::NoAdmin)
     }
+}
+
+/// Las DLL que se carguen por nombre salen solo de System32, no de la carpeta del .exe (que
+/// suele ser escribible por cualquiera). Las importadas al arrancar las cubre build.rs.
+pub fn dll_solo_del_sistema() {
+    // SAFETY: solo cambia el orden de búsqueda de este proceso.
+    unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
 }
 
 /// Usuario con el que corre el proceso (el elevado).

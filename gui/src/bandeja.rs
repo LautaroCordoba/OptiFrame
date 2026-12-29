@@ -3,11 +3,11 @@
 //! Reglas: sin overlay, sin ventana "siempre visible", sin avisos que roben el foco.
 //! Al arrancar el juego la ventana se oculta (SW_HIDE no activa ni desactiva nada) y al
 //! cerrarse reaparece sin activarse (SW_SHOWNOACTIVATE). Oculta no se redibuja.
-//! NO VERIFICADO con Fortnite en primer plano: ver docs/NO_VERIFICADO.md.
+//! NO VERIFICADO con Fortnite en primer plano.
 //!
 //! Todas las funciones se llaman desde el hilo de la interfaz.
-use brouken_core::lista_blanca::{ancho, de_ancho};
-use brouken_core::session;
+use optiframe_core::lista_blanca::{ancho, de_ancho};
+use optiframe_core::session;
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -21,14 +21,14 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, EnumThreadWindows,
-    GetCursorPos, GetWindowTextW, LoadIconW, MessageBoxW, RegisterClassW, SetForegroundWindow,
-    ShowWindow, TrackPopupMenu, IDI_APPLICATION, MB_ICONERROR, MB_OK, MF_STRING, SW_HIDE, SW_SHOW,
-    SW_SHOWNOACTIVATE, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_ENDSESSION,
-    WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
+    FindWindowW, GetCursorPos, GetWindowTextW, LoadIconW, MessageBoxW, RegisterClassW,
+    SetForegroundWindow, ShowWindow, TrackPopupMenu, IDI_APPLICATION, MB_ICONERROR, MB_OK,
+    MF_STRING, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    WM_APP, WM_ENDSESSION, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
 };
 
 /// Título de la ventana principal (el mismo que en app.slint).
-const TITULO: &str = "BroukenFPS";
+const TITULO: &str = "OptiFrame · Optimizador para Fortnite";
 const WM_BANDEJA: u32 = WM_APP + 1;
 
 pub enum Accion {
@@ -98,7 +98,7 @@ unsafe fn menu(hwnd: HWND) {
 /// Crea la ventana receptora y registra qué hacer con las acciones del menú.
 pub fn instalar(al_menu: impl Fn(Accion) + 'static) {
     AL_MENU.with(|f| *f.borrow_mut() = Some(Box::new(al_menu)));
-    let clase = ancho("BroukenFPS.Receptora");
+    let clase = ancho("OptiFrame.Receptora");
     // SAFETY: registro de clase y creación de una ventana sin estilo visible.
     unsafe {
         let instancia = GetModuleHandleW(null());
@@ -112,7 +112,7 @@ pub fn instalar(al_menu: impl Fn(Accion) + 'static) {
         let hwnd = CreateWindowExW(
             0,
             clase.as_ptr(),
-            ancho("BroukenFPS (bandeja)").as_ptr(),
+            ancho("OptiFrame (bandeja)").as_ptr(),
             0,
             0,
             0,
@@ -142,7 +142,7 @@ pub fn icono(visible: bool) {
         n.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         n.uCallbackMessage = WM_BANDEJA;
         n.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
-        let texto = ancho("BroukenFPS: optimización activa");
+        let texto = ancho("OptiFrame: optimización activa");
         n.szTip[..texto.len()].copy_from_slice(&texto);
         Shell_NotifyIconW(if visible { NIM_ADD } else { NIM_DELETE }, &n);
     }
@@ -205,6 +205,20 @@ pub fn prioridad_baja(baja: bool) {
     };
     // SAFETY: pseudo-handle del proceso actual.
     unsafe { SetPriorityClass(GetCurrentProcess(), clase) };
+}
+
+/// Trae al frente la ventana de la copia que ya está abierta. `false` si no la encuentra.
+pub fn mostrar_otra() -> bool {
+    // SAFETY: cadena terminada en nulo; el handle puede ser de otro proceso.
+    unsafe {
+        let h = FindWindowW(null(), ancho(TITULO).as_ptr());
+        if h.is_null() {
+            return false;
+        }
+        ShowWindow(h, SW_SHOW);
+        SetForegroundWindow(h);
+        true
+    }
 }
 
 /// Mensaje de error antes de que exista la ventana.

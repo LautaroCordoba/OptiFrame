@@ -29,7 +29,7 @@ glutin, fontdb y otras, en su mayoría MIT, Apache-2.0, BSD o Zlib).
 
 | Herramienta | Autor | Licencia | Enlace | Uso |
 | --- | --- | --- | --- | --- |
-| NVIDIA Profile Inspector 3.0.2.1 | Orbmu2k | MIT | https://github.com/Orbmu2k/nvidiaProfileInspector | Ajustar el perfil de Fortnite del driver de NVIDIA (se extrae a la carpeta de datos y se usa sin ventana) |
+| NVIDIA Profile Inspector 3.0.2.1 | Orbmu2k | MIT | https://github.com/Orbmu2k/nvidiaProfileInspector | Ajustar el perfil de Fortnite del driver de NVIDIA (se extrae a `Archivos de programa\OptiFrame` y se usa sin ventana) |
 
 El texto completo de la licencia está en `herramientas/nvidiaProfileInspector/LICENSE.txt`.
 Los identificadores de ajustes del driver provienen del archivo público `NvApiDriverSettings.h`

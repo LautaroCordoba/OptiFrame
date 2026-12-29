@@ -29,9 +29,8 @@ pantalla de planes.
   El juego se cierra pidiéndoselo a su ventana (como el botón X), sin abrir ningún handle
   a su proceso; si no se cierra en 20 s, avisa y no lo fuerza. El launcher, que no está
   protegido, se termina si queda en la bandeja.
-- No hay vista previa: se aplica directo cuando el hardware y el perfil están validados.
-  Con hardware o perfil no validado se mantiene el diálogo de confirmación módulo por
-  módulo. Lo que cambia está siempre en la lista de optimizaciones.
+- No hay vista previa: se aplica directo. Lo que cambia está siempre en la lista de
+  optimizaciones.
 - Con el juego abierto el botón pasa a **Detener y restaurar**. Al cerrar el juego la sesión termina sola y todo vuelve a su estado original.
 
 ### Estabilidad por encima de 60 FPS
@@ -81,11 +80,14 @@ ETW, pasivo). Al cerrarlo, la sesión queda guardada como un CSV en
 
 ## Distribución: dos ejecutables
 
-- `broukenfps.exe`: interfaz gráfica. Es del subsistema de ventanas, así que no abre
+Solo puede haber una copia abierta: abrir el programa otra vez trae la ventana que ya
+estaba.
+
+- `optiframe.exe`: interfaz gráfica. Es del subsistema de ventanas, así que no abre
   consola; por eso el proceso vigía (`--watchdog`) y la recuperación (`--recover`) nunca
   muestran nada.
-- `broukenfps-cli.exe`: consola, con el mismo núcleo. También mide en vivo:
-  `broukenfps-cli.exe --fps [proceso] [segundos]`.
+- `optiframe-cli.exe`: consola, con el mismo núcleo. También mide en vivo:
+  `optiframe-cli.exe --fps [proceso] [segundos]`.
 
 Se descartó un único `.exe` con `--cli` y `AttachConsole`: un programa de ventanas no
 tiene consola propia cuando se abre con doble clic, y la entrada por teclado se mezcla
@@ -97,7 +99,6 @@ con la del intérprete que lo lanzó. Los dos comparten la carpeta `backup_optim
 - `gui/ui/estado.slint`: el estado que Rust le pasa a las pantallas.
 - `gui/ui/app.slint`: ventana principal y pantalla de Configuración.
 - `gui/ui/barra_superior.slint`, `sesion.slint`, `diagnostico.slint`, `historial.slint`,
-  `vista_previa.slint` (solo para hardware no validado),
   `ascii.slint` (las manos): una pantalla o componente por archivo.
 - `gui/src/motor.rs`: el trait `Motor` (los comandos que la ventana le pide al núcleo) y
   su implementación real. `gui/src/simulado.rs`: backend simulado.
@@ -110,11 +111,11 @@ con la del intérprete que lo lanzó. Los dos comparten la carpeta `backup_optim
 ## Probar la interfaz sin tocar el sistema
 
 ```bash
-.\target\release\broukenfps.exe --demo
+.\target\release\optiframe.exe --demo
 ```
 
 Todo lo que se ve en ese modo va marcado "Datos de ejemplo". Escenas disponibles después
-de `--demo`: `sesion`, `activa`, `jugando`, `vista`, `diagnostico`, `lista`. Con
+de `--demo`: `sesion`, `activa`, `jugando`, `diagnostico`, `lista`. Con
 `--captura archivo.bmp` guarda una imagen de la ventana y sale; `--pagina N` elige la
 pestaña (0 Sesión, 1 Diagnóstico, 2 Historial, 3 Configuración) y `--tam AnchoxAlto` el
 tamaño.

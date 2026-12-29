@@ -97,7 +97,7 @@ mod tests {
     }
 
     /// Prueba manual en una PC con el launcher de Epic: muestra los parámetros activados.
-    /// `cargo test -p brouken-core parametros_reales -- --ignored --nocapture`.
+    /// `cargo test -p optiframe-core parametros_reales -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn parametros_reales() {

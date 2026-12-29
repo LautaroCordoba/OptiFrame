@@ -4,10 +4,9 @@ use crate::error::Res;
 use crate::lista_blanca::{
     ancho, reg_leer, reg_leer_texto, verificar_archivo, Acceso, REG_CPU, REG_GPU,
 };
-use crate::{lista_blanca, power, processes};
+use crate::{lista_blanca, power};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
-use std::time::Duration;
 use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::{
@@ -18,8 +17,8 @@ use windows_sys::Win32::System::Ioctl::{
     IOCTL_STORAGE_QUERY_PROPERTY, STORAGE_PROPERTY_QUERY,
 };
 use windows_sys::Win32::System::SystemInformation::{
-    GetLogicalProcessorInformationEx, GlobalMemoryStatusEx, RelationProcessorCore, MEMORYSTATUSEX,
-    OSVERSIONINFOW,
+    GetLogicalProcessorInformationEx, GetSystemFirmwareTable, GlobalMemoryStatusEx,
+    RelationProcessorCore, MEMORYSTATUSEX, OSVERSIONINFOW,
 };
 use windows_sys::Win32::System::IO::DeviceIoControl;
 
@@ -199,23 +198,42 @@ pub fn memoria() -> (u64, u64) {
     }
 }
 
-/// No hay API simple para los canales: se cuenta la cantidad de módulos con CIM.
+/// No hay API simple para los canales: se cuentan los módulos en la tabla SMBIOS del equipo.
 fn modulos_ram() -> Option<u32> {
-    let (codigo, salida) = processes::ejecutar(
-        "powershell.exe",
-        &[
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "@(Get-CimInstance Win32_PhysicalMemory).Count",
-        ],
-        Duration::from_secs(10),
-    )
-    .ok()?;
-    if codigo != Some(0) {
-        return None;
+    const RSMB: u32 = u32::from_be_bytes(*b"RSMB");
+    // SAFETY: la primera llamada solo devuelve el tamaño; la segunda escribe en `buf`.
+    let buf = unsafe {
+        let n = GetSystemFirmwareTable(RSMB, 0, null_mut(), 0);
+        let mut buf = vec![0u8; n as usize];
+        if n == 0 || GetSystemFirmwareTable(RSMB, 0, buf.as_mut_ptr(), n) != n {
+            return None;
+        }
+        buf
+    };
+    // Los primeros 8 bytes son la cabecera de Windows.
+    Some(contar_modulos(buf.get(8..)?)).filter(|n| *n > 0)
+}
+
+/// Estructuras de tipo 17 (ranura de memoria) con un módulo puesto. Cada estructura es
+/// `tipo, largo, datos` y después sus textos, terminados en dos ceros.
+fn contar_modulos(tabla: &[u8]) -> u32 {
+    let (mut i, mut n) = (0, 0);
+    while i + 4 <= tabla.len() {
+        let (tipo, largo) = (tabla[i], tabla[i + 1] as usize);
+        if tipo == 127 || largo < 4 {
+            break;
+        }
+        // Tamaño del módulo en el byte 12; 0 = ranura vacía.
+        if tipo == 17 && largo >= 14 && tabla.get(i + 12..i + 14).is_some_and(|t| t != [0, 0]) {
+            n += 1;
+        }
+        i += largo;
+        while i + 1 < tabla.len() && (tabla[i], tabla[i + 1]) != (0, 0) {
+            i += 1;
+        }
+        i += 2;
     }
-    salida.trim().parse().ok().filter(|n| *n > 0)
+    n
 }
 
 /// GPU principal: entre los adaptadores del registro, el de más memoria de video.
@@ -476,6 +494,23 @@ pub fn carpeta_fortnite() -> Res<Option<PathBuf>> {
 pub(crate) mod tests {
     use super::*;
 
+    #[test]
+    fn cuenta_solo_las_ranuras_con_modulo() {
+        let ranura = |tamano: u16| {
+            let mut b = vec![17u8, 14, 0, 0];
+            b.resize(12, 0);
+            b.extend(tamano.to_le_bytes());
+            b.extend(b"DIMM\0\0");
+            b
+        };
+        // Otra estructura sin textos, dos módulos, una ranura vacía y el fin de tabla.
+        let mut tabla = vec![1u8, 4, 0, 0, 0, 0];
+        tabla.extend([ranura(8192), ranura(0), ranura(8192)].concat());
+        tabla.extend([127, 4, 0, 0, 0, 0]);
+        assert_eq!(contar_modulos(&tabla), 2);
+        assert_eq!(contar_modulos(&[17, 14, 0]), 0);
+    }
+
     pub fn ficha_i3_1050() -> Ficha {
         Ficha {
             cpu_modelo: "Intel(R) Core(TM) i3-7100 CPU @ 3.90GHz".into(),
@@ -558,8 +593,7 @@ pub(crate) mod tests {
 
     #[test]
     fn encuentra_fortnite_en_cualquier_disco() {
-        let base =
-            std::env::temp_dir().join(format!("broukenfps-test-{}-epic", std::process::id()));
+        let base = std::env::temp_dir().join(format!("optiframe-test-{}-epic", std::process::id()));
         let (c, d) = (base.join("C"), base.join("D"));
         std::fs::create_dir_all(c.join(r"Program Files\Epic Games")).unwrap();
         // Instalado en el disco D, en una carpeta propia.

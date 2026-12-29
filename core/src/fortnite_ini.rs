@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 const TABLA: &str = include_str!("../../datos/claves_ini.txt");
 
 /// Clave que indica el modo de renderizado. Valor "es31" observado en una PC con el Modo
-/// Rendimiento elegido desde el juego (ver docs/NO_VERIFICADO.md: falta el contraste con
-/// el modo desactivado). Solo se LEE: activarlo por .ini no está implementado.
+/// Rendimiento elegido desde el juego (falta el contraste con el
+/// modo desactivado). Solo se LEE: activarlo por .ini no está implementado.
 const SECCION_MODO: &str = "D3DRHIPreference";
 const CLAVE_MODO: &str = "PreferredFeatureLevel";
 const VALOR_RENDIMIENTO: &str = "es31";
@@ -453,7 +453,7 @@ PreferredFeatureLevel=es31\r\n";
     #[test]
     fn escribir_en_disco_respeta_solo_lectura() {
         let dir = std::env::temp_dir()
-            .join(format!("broukenfps-test-{}", std::process::id()))
+            .join(format!("optiframe-test-{}", std::process::id()))
             .join(r"FortniteGame\Saved\Config\WindowsClient");
         std::fs::create_dir_all(&dir).unwrap();
         let ruta = dir.join("GameUserSettings.ini");

@@ -4,8 +4,8 @@
 //! núcleo (pasivo, consumo casi nulo; nunca toca el proceso del juego). Al cerrarlo, la sesión
 //! completa queda guardada en el historial, separada en lobby y partida con el log del juego.
 use crate::{Orden, SESION};
-use brouken_core::partida::{Detector, Fase};
-use brouken_core::{etw, historial, launcher, logger, processes};
+use optiframe_core::partida::{Detector, Fase};
+use optiframe_core::{etw, historial, launcher, logger, processes};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::time::Duration;

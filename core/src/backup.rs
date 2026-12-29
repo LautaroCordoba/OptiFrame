@@ -53,7 +53,7 @@ pub fn punto_restauracion() -> Res<()> {
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            "Checkpoint-Computer -Description 'BroukenFPS' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop",
+            "Checkpoint-Computer -Description 'OptiFrame' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop",
         ],
         Duration::from_secs(120),
     )?;

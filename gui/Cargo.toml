@@ -1,6 +1,6 @@
 [package]
-name = "brouken-gui"
-description = "Interfaz gráfica de BroukenFPS"
+name = "optiframe-gui"
+description = "Interfaz gráfica de OptiFrame"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,11 +12,11 @@ build = "build.rs"
 workspace = true
 
 [[bin]]
-name = "broukenfps"
+name = "optiframe"
 path = "src/main.rs"
 
 [dependencies]
-brouken-core = { path = "../core" }
+optiframe-core = { path = "../core" }
 
 # Slint: toolkit de interfaz. Sin las funciones por defecto para no arrastrar el
 # renderizador por software, Qt ni estilos de widgets que no se usan.

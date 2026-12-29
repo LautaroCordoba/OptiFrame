@@ -61,9 +61,28 @@ pub fn dir_programa() -> Res<PathBuf> {
         .ok_or_else(|| AppError::Otro("el ejecutable no tiene carpeta".into()))
 }
 
+/// Carpeta en Archivos de programa: solo un administrador puede escribir ahí. Guarda lo que
+/// se ejecuta con permisos altos (herramienta de NVIDIA y copia para recuperar).
+pub fn dir_protegida() -> Res<PathBuf> {
+    Ok(carpeta_conocida(&windows_sys::Win32::UI::Shell::FOLDERID_ProgramFiles)?.join("OptiFrame"))
+}
+
+/// Para la copia de recuperación: la carpeta de datos del programa que abrió la sesión.
+fn datos_anotados() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    if exe != dir_protegida().ok()?.join(crate::watchdog::COPIA) {
+        return None;
+    }
+    let texto = std::fs::read_to_string(exe.with_file_name(crate::watchdog::COPIA_DATOS)).ok()?;
+    Some(PathBuf::from(texto.trim()))
+}
+
 /// Carpeta de datos propia; se crea si no existe.
 pub fn dir_datos() -> Res<PathBuf> {
-    let d = dir_programa()?.join(DIR_DATOS);
+    let d = match datos_anotados() {
+        Some(d) => d,
+        None => dir_programa()?.join(DIR_DATOS),
+    };
     std::fs::create_dir_all(&d).map_err(AppError::io("crear la carpeta de datos"))?;
     Ok(d)
 }
@@ -94,7 +113,7 @@ pub fn verificar_archivo(ruta: &Path, acceso: Acceso) -> Res<()> {
     }
     let prog = dir_programa()?;
     let permitido = texto.ends_with(SUFIJO_INI)
-        || ruta.starts_with(prog.join(DIR_DATOS))
+        || ruta.starts_with(dir_datos()?)
         // Solo lectura: perfiles, manifiestos, el log del juego y la carpeta del programa.
         || (acceso == Acceso::Leer
             && (texto.ends_with(SUFIJO_LOG)
@@ -545,7 +564,7 @@ mod tests {
     }
 
     /// Prueba manual: escribe y borra de verdad la preferencia de GPU del juego en HKCU.
-    /// `cargo test -p brouken-core preferencia_gpu_real -- --ignored`.
+    /// `cargo test -p optiframe-core preferencia_gpu_real -- --ignored`.
     #[test]
     #[ignore]
     fn preferencia_gpu_real() {
