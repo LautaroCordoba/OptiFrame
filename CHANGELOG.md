@@ -3,6 +3,12 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [0.1.2] - 2026-12-30
+
+### Agregado
+
+- En Configuración podés marcar programas para que se cierren al tocar **Abrir Fortnite**.
+
 ## [0.1.1] - 2026-12-29
 
 ### Más rápido

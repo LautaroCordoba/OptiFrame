@@ -3077,7 +3077,7 @@ dependencies = [
 
 [[package]]
 name = "optiframe-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "optiframe-core",
  "windows-sys 0.59.0",
@@ -3085,14 +3085,14 @@ dependencies = [
 
 [[package]]
 name = "optiframe-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "windows-sys 0.59.0",
 ]
 
 [[package]]
 name = "optiframe-gui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "optiframe-core",
  "slint",

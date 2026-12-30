@@ -1,16 +1,19 @@
 // Ventana principal de OptiFrame.
 import { Tema, Iconos, Icono, Boton, Casilla, Panel, Encabezado, Grano } from "tema.slint";
-import { Estado, Dato, Aviso, Optim, Prueba } from "estado.slint";
+import { Estado, Dato, Aviso, Optim, Prueba, Programa } from "estado.slint";
 import { Arte, Ascii } from "ascii.slint";
 import { BarraSuperior } from "barra_superior.slint";
 import { PantallaSesion } from "sesion.slint";
 import { PantallaDiagnostico } from "diagnostico.slint";
 import { PantallaHistorial } from "historial.slint";
 
-export { Estado, Tema, Iconos, Dato, Aviso, Optim, Prueba }
+export { Estado, Tema, Iconos, Dato, Aviso, Optim, Prueba, Programa }
 
 component PantallaConfiguracion inherits VerticalLayout {
     spacing: 0px;
+    init => {
+        Estado.cargar-programas();
+    }
     Encabezado {
         seccion: "Configuración";
         demo: Estado.demo;
@@ -69,7 +72,38 @@ component PantallaConfiguracion inherits VerticalLayout {
     }
 
     Rectangle {
+        height: 18px;
+    }
+
+    Text {
+        text: "Cerrar al jugar";
+        color: Tema.texto;
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    Text {
+        text: "Lo marcado se cierra al tocar Abrir Fortnite y no se vuelve a abrir solo. Guardá lo que tengas pendiente.";
+        color: Tema.texto2;
+        wrap: word-wrap;
+    }
+
+    Flickable {
         vertical-stretch: 1;
+        viewport-height: lista.preferred-height;
+        lista := VerticalLayout {
+            alignment: start;
+            for p in Estado.programas: HorizontalLayout {
+                alignment: start;
+                Casilla {
+                    texto: p.texto;
+                    marcada: p.marcada;
+                    cambio(v) => {
+                        Estado.guardar-cerrar(p.nombre, v);
+                    }
+                }
+            }
+        }
     }
 }
 

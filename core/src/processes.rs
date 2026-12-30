@@ -1,7 +1,7 @@
 //! Procesos: detectar si el juego está abierto (solo listando procesos, sin abrir
 //! handles al juego), medir procesos pesados de terceros y bajarles la prioridad.
-//! Nunca se cierra un proceso ni se toca un servicio, salvo cuando el usuario toca "Abrir
-//! Fortnite" con el juego o el launcher abiertos: ahí `cerrar_juego_y_launcher` los cierra.
+//! No se toca ningún servicio. Solo se cierran el juego y el launcher al abrir Fortnite
+//! (`cerrar_juego_y_launcher`) y los programas que el usuario marcó (`cerrar_elegidos`).
 use crate::error::{AppError, Res};
 use crate::lista_blanca::{carpeta_conocida, de_ancho};
 use std::io::Read;
@@ -295,20 +295,122 @@ pub fn cerrar_juego_y_launcher() -> Vec<String> {
     // El lanzador de EAC se va solo cuando cierra el juego.
     esperar_cierre(&["FortniteLauncher.exe"], Duration::from_secs(8));
     for p in abiertos(&["EpicGamesLauncher.exe"]) {
-        // SAFETY: handle propio, con el único permiso de terminar el proceso.
-        unsafe {
-            let h = OpenProcess(PROCESS_TERMINATE, 0, p.pid);
-            if !h.is_null() {
-                TerminateProcess(h, 0);
-                CloseHandle(h);
-            }
-        }
+        terminar(p.pid);
     }
     esperar_cierre(&LAUNCHERS, Duration::from_secs(5));
     abiertos(&[JUEGO, LAUNCHERS[0], LAUNCHERS[1]])
         .into_iter()
         .map(|p| p.nombre)
         .collect()
+}
+
+fn terminar(pid: u32) {
+    // SAFETY: handle propio, con el único permiso de terminar el proceso.
+    unsafe {
+        let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+        if !h.is_null() {
+            TerminateProcess(h, 0);
+            CloseHandle(h);
+        }
+    }
+}
+
+unsafe extern "system" fn anotar_con_ventana(h: HWND, l: LPARAM) -> BOOL {
+    // SAFETY: `l` apunta al Vec de `con_ventana`, vivo durante EnumWindows.
+    let pids = &mut *(l as *mut Vec<u32>);
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(h, &mut pid);
+    if IsWindowVisible(h) != 0 {
+        pids.push(pid);
+    }
+    1
+}
+
+/// Nombres (de los dados) que tienen alguna ventana a la vista.
+fn con_ventana(nombres: &[&str]) -> Vec<String> {
+    let mut pids: Vec<u32> = Vec::new();
+    // SAFETY: el puntero al Vec solo se usa dentro de EnumWindows, que es síncrono.
+    unsafe {
+        EnumWindows(
+            Some(anotar_con_ventana),
+            &mut pids as *mut Vec<u32> as LPARAM,
+        )
+    };
+    nombres
+        .iter()
+        .filter(|n| abiertos(&[n]).iter().any(|p| pids.contains(&p.pid)))
+        .map(|n| n.to_string())
+        .collect()
+}
+
+/// Cierra los programas que el usuario marcó. Primero se lo pide a sus ventanas (como el
+/// botón X). Si alguno sigue con una ventana a la vista (por ejemplo preguntando si guardar)
+/// se lo deja abierto entero; lo que quede solo en segundo plano se termina. Devuelve
+/// `(cerrados, siguen abiertos)`.
+pub fn cerrar_elegidos(nombres: &[String]) -> (Vec<String>, Vec<String>) {
+    // Los intocables no se cierran aunque alguien los escriba en la configuración.
+    let elegidos: Vec<&str> = nombres
+        .iter()
+        .map(String::as_str)
+        .filter(|n| !intocable(n) && !abiertos(&[n]).is_empty())
+        .collect();
+    if elegidos.is_empty() {
+        return Default::default();
+    }
+    let pids: Vec<u32> = abiertos(&elegidos).iter().map(|p| p.pid).collect();
+    // SAFETY: el puntero al Vec solo se usa dentro de EnumWindows, que es síncrono.
+    unsafe { EnumWindows(Some(pedir_cierre), &pids as *const Vec<u32> as LPARAM) };
+    let fin = Instant::now() + Duration::from_secs(8);
+    while Instant::now() < fin && !con_ventana(&elegidos).is_empty() {
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    let ocupados = con_ventana(&elegidos);
+    let resto: Vec<&str> = elegidos
+        .iter()
+        .copied()
+        .filter(|n| !ocupados.iter().any(|o| o == n))
+        .collect();
+    for p in abiertos(&resto) {
+        terminar(p.pid);
+    }
+    esperar_cierre(&resto, Duration::from_secs(5));
+    elegidos
+        .iter()
+        .map(|n| n.to_string())
+        .partition(|n| abiertos(&[n]).is_empty())
+}
+
+/// Programas abiertos que tiene sentido ofrecer para cerrar, con la memoria que ocupan entre
+/// todos sus procesos (MB), de más a menos.
+pub fn para_cerrar() -> Vec<(String, u64)> {
+    // Partes de Windows o de otros programas: cerrarlas no sirve.
+    const AJENOS: [&str; 4] = ["msedgewebview2", "searchapp", "textinputhost", "powershell"];
+    let propio = std::process::id();
+    let mut v: Vec<(String, u64)> = Vec::new();
+    for p in listar().unwrap_or_default() {
+        let n = p.nombre.to_lowercase();
+        if p.pid == propio
+            || intocable(&n)
+            || n.starts_with("optiframe")
+            || AJENOS.iter().any(|a| n.starts_with(a))
+        {
+            continue;
+        }
+        let Some(h) = abrir(p.pid, PROCESS_QUERY_LIMITED_INFORMATION) else {
+            continue;
+        };
+        let mb = ram_mb(&h);
+        match v
+            .iter_mut()
+            .find(|(o, _)| o.eq_ignore_ascii_case(&p.nombre))
+        {
+            Some((_, total)) => *total += mb,
+            None => v.push((p.nombre, mb)),
+        }
+    }
+    v.retain(|(_, mb)| *mb >= 100);
+    v.sort_by_key(|p| std::cmp::Reverse(p.1));
+    v
 }
 
 pub fn juego_abierto() -> Res<bool> {
@@ -538,6 +640,25 @@ pub fn ejecutar_en(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cierra_solo_lo_elegido_y_nunca_lo_intocable() {
+        let exe =
+            std::env::temp_dir().join(format!("optiframe-test-{}-cerrar.exe", std::process::id()));
+        std::fs::copy(ruta_de_sistema("ping.exe").unwrap(), &exe).unwrap();
+        let mut hijo = Command::new(&exe)
+            .args(["-n", "60", "127.0.0.1"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let nombre = exe.file_name().unwrap().to_string_lossy().to_string();
+        let (cerrados, quedan) = cerrar_elegidos(&["explorer.exe".into(), nombre.clone()]);
+        let _ = hijo.kill();
+        let _ = hijo.wait();
+        let _ = std::fs::remove_file(&exe);
+        assert_eq!((cerrados, quedan), (vec![nombre], vec![]));
+    }
 
     #[test]
     fn el_juego_y_la_seguridad_son_intocables() {

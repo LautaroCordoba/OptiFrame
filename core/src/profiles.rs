@@ -193,6 +193,8 @@ pub struct Config {
     pub prioridad_cpu: Option<u32>,
     /// Nombres de programas a los que bajarles la prioridad durante la sesión.
     pub procesos: Vec<String>,
+    /// Programas que el usuario marcó para cerrar al empezar a jugar.
+    pub cerrar: Vec<String>,
     pub restaurar_al_cerrar_juego: bool,
     pub solo_lectura: bool,
     pub nvidia: bool,
@@ -217,6 +219,7 @@ impl Default for Config {
             limite_fps: None,
             prioridad_cpu: None,
             procesos: Vec::new(),
+            cerrar: Vec::new(),
             restaurar_al_cerrar_juego: false,
             solo_lectura: false,
             nvidia: false,
@@ -226,6 +229,13 @@ impl Default for Config {
             completo: true,
         }
     }
+}
+
+fn lista(v: &str) -> Vec<String> {
+    v.split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 impl Config {
@@ -239,13 +249,8 @@ impl Config {
                 "prioridad_cpu" => {
                     c.prioridad_cpu = v.parse().ok().filter(|n| [0, 3, 6].contains(n))
                 }
-                "procesos" => {
-                    c.procesos = v
-                        .split(',')
-                        .map(|s| s.trim().to_string())
-                        .filter(|s| !s.is_empty())
-                        .collect()
-                }
+                "procesos" => c.procesos = lista(&v),
+                "cerrar" => c.cerrar = lista(&v),
                 "restaurar_al_cerrar_juego" => c.restaurar_al_cerrar_juego = v == "si",
                 "solo_lectura" => c.solo_lectura = v == "si",
                 "nvidia" => c.nvidia = v == "si",
@@ -269,11 +274,12 @@ impl Config {
         let si = |b: bool| if b { "si" } else { "no" };
         let opt = |o: Option<u32>| o.map(|n| n.to_string()).unwrap_or_default();
         format!(
-            "perfil={}\nlimite_fps={}\nprioridad_cpu={}\nprocesos={}\nrestaurar_al_cerrar_juego={}\nsolo_lectura={}\nnvidia={}\nmultiplo_pico={}\nminimizar_sola={}\nmedir_sesion={}\ncompleto={}\n",
+            "perfil={}\nlimite_fps={}\nprioridad_cpu={}\nprocesos={}\ncerrar={}\nrestaurar_al_cerrar_juego={}\nsolo_lectura={}\nnvidia={}\nmultiplo_pico={}\nminimizar_sola={}\nmedir_sesion={}\ncompleto={}\n",
             self.perfil.clone().unwrap_or_default(),
             opt(self.limite_fps),
             opt(self.prioridad_cpu),
             self.procesos.join(","),
+            self.cerrar.join(","),
             si(self.restaurar_al_cerrar_juego),
             si(self.solo_lectura),
             si(self.nvidia),

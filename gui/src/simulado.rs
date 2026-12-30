@@ -178,6 +178,8 @@ impl Motor for MotorSimulado {
 
     fn vista_previa(&mut self) -> Result<VistaPrevia, String> {
         Ok(VistaPrevia {
+            cerrados: 0,
+            abiertos: Vec::new(),
             perfil: "Core i3-7100 + GeForce GTX 1050 · Validado".into(),
             bloqueo: self.juego_abierto.then(|| {
                 "Fortnite o el launcher de Epic están abiertos. Cerralos y volvé a comprobar."

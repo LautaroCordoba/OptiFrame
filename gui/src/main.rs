@@ -56,6 +56,8 @@ enum Orden {
         abrir: bool,
     },
     AbrirJuego,
+    CargarProgramas,
+    GuardarCerrar(String, bool),
     Detener,
     Revertir,
     JuegoArranco,
@@ -215,6 +217,15 @@ impl Trabajador {
                 self.motor.guardar_config();
             }
             Orden::CargarPruebas => self.publicar_pruebas(),
+            Orden::CargarProgramas => self.publicar_programas(),
+            Orden::GuardarCerrar(nombre, v) => {
+                let cfg = self.motor.config();
+                cfg.cerrar.retain(|n| !n.eq_ignore_ascii_case(&nombre));
+                if v {
+                    cfg.cerrar.push(nombre);
+                }
+                self.motor.guardar_config();
+            }
             Orden::ElegirPrueba(i) => {
                 if i < self.pruebas.len() {
                     if let Some(pos) = self.elegidas.iter().position(|e| *e == i) {
@@ -252,6 +263,47 @@ impl Trabajador {
             }
         }
         self.ocupado(false);
+    }
+
+    /// Los programas abiertos, más los marcados que ahora estén cerrados.
+    fn publicar_programas(&mut self) {
+        let mut abiertos = if self.motor.demo() {
+            vec![
+                ("brave.exe".to_string(), 3060),
+                ("Discord.exe".to_string(), 420),
+            ]
+        } else {
+            processes::para_cerrar()
+        };
+        let marcados = self.motor.config().cerrar.clone();
+        for m in &marcados {
+            if !abiertos.iter().any(|(n, _)| n.eq_ignore_ascii_case(m)) {
+                abiertos.push((m.clone(), 0));
+            }
+        }
+        let filas: Vec<(String, u64, bool)> = abiertos
+            .into_iter()
+            .map(|(n, mb)| {
+                let marcada = marcados.iter().any(|m| m.eq_ignore_ascii_case(&n));
+                (n, mb, marcada)
+            })
+            .collect();
+        self.en_ui(move |app| {
+            let v: Vec<Programa> = filas
+                .into_iter()
+                .map(|(n, mb, marcada)| Programa {
+                    texto: if mb > 0 {
+                        format!("{n}  ·  {mb} MB").into()
+                    } else {
+                        format!("{n}  ·  cerrado").into()
+                    },
+                    nombre: n.into(),
+                    marcada,
+                })
+                .collect();
+            app.global::<Estado>()
+                .set_programas(slint::ModelRc::new(slint::VecModel::from(v)));
+        });
     }
 
     /// Vuelve a leer el historial y lo muestra.
@@ -466,8 +518,19 @@ impl Trabajador {
                     return self.mensaje(motivo, true);
                 }
                 let perfil = v.perfil;
+                let (cerrados, abiertos) = (v.cerrados, v.abiertos);
                 self.en_ui(move |app| app.global::<Estado>().set_perfil(perfil.into()));
                 self.aplicar(v.modulos);
+                // Queda anotado en el historial para poder comparar.
+                if cerrados > 0 && SESION.load(Ordering::Relaxed) {
+                    if let Ok(mut o) = OPTIMIZACIONES.lock() {
+                        o.push("Cerrar programas elegidos".into());
+                    }
+                }
+                if !abiertos.is_empty() {
+                    let texto = format!("Quedó abierto {}: cerralo a mano.", abiertos.join(", "));
+                    self.mensaje(texto, true);
+                }
             }
             Err(m) => {
                 self.abrir_al_aplicar = false;
@@ -733,6 +796,13 @@ fn main() {
     e.set_ascii_manos(ascii::manos(0, false).into());
     animacion::iniciar(app.as_weak());
     e.on_abrir_pruebas(enviar(|| Orden::AbrirPruebas));
+    e.on_cargar_programas(enviar(|| Orden::CargarProgramas));
+    e.on_guardar_cerrar({
+        let tx = tx.clone();
+        move |n, v| {
+            let _ = tx.send(Orden::GuardarCerrar(n.to_string(), v));
+        }
+    });
     e.on_elegir_prueba({
         let tx = tx.clone();
         move |i| {

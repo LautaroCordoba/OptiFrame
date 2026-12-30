@@ -6,7 +6,8 @@
   `FortniteClient-Win64-Shipping.exe`, y la preferencia de GPU de ese ejecutable en
   `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`.
 - Cambia ajustes del perfil de Fortnite en el driver de NVIDIA, si se activa.
-- Cierra Fortnite y el launcher de Epic cuando tocás **Abrir Fortnite** con ellos abiertos.
+- Cierra Fortnite y el launcher de Epic cuando tocás **Abrir Fortnite** con ellos abiertos,
+  y los programas que marques en **Cerrar al jugar**.
 - Durante una sesión crea una tarea de Windows que restaura al iniciar sesión.
 - Cambia el plan de energía activo.
 - Edita claves existentes de `GameUserSettings.ini`.

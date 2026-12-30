@@ -27,6 +27,9 @@ pub struct VistaPrevia {
     /// Motivo por el que todavía no se puede aplicar.
     pub bloqueo: Option<String>,
     pub modulos: Vec<String>,
+    /// Cuántos programas marcados se cerraron y cuáles siguen abiertos.
+    pub cerrados: usize,
+    pub abiertos: Vec<String>,
 }
 
 pub struct Inicio {
@@ -478,6 +481,11 @@ impl Motor for MotorReal {
         watchdog::preparar_journal(real).map_err(|e| {
             format!("No se empieza otra sesión hasta restaurar lo anterior ({e}). Cerrá Fortnite y volvé a probar.")
         })?;
+        let (cerrados, abiertos) = processes::cerrar_elegidos(&self.cfg.cerrar);
+        if !cerrados.is_empty() {
+            logger::log("OK", &format!("Cerrados a pedido: {}", cerrados.join(", ")));
+            self.medidos = None;
+        }
         let Armado {
             ruta_ini,
             modo,
@@ -501,6 +509,8 @@ impl Motor for MotorReal {
             }
         }
         let vista = VistaPrevia {
+            cerrados: cerrados.len(),
+            abiertos,
             perfil: format!(
                 "{} · {}",
                 perfil.nombre,

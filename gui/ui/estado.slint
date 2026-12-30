@@ -34,6 +34,12 @@ export struct Aviso {
     texto: string,
 }
 
+export struct Programa {
+    nombre: string,
+    texto: string,
+    marcada: bool,
+}
+
 export global Estado {
     // 0 Sesión, 1 Diagnóstico, 2 Historial, 3 Configuración
     in-out property <int> pagina: 0;
@@ -68,6 +74,9 @@ export global Estado {
     in-out property <bool> minimizar-sola: true;
     in-out property <bool> medir-sesion: true;
     in-out property <bool> nvidia: false;
+    in property <[Programa]> programas;
+    callback cargar-programas();
+    callback guardar-cerrar(string, bool);
 
     // Diagnóstico
     in property <bool> diag-listo: false;

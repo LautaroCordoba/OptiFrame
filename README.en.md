@@ -17,6 +17,8 @@ Proprietary software, not open source: all rights reserved. See [LICENSE](LICENS
 - Measures the FPS of every game session automatically (own passive ETW meter), splits
   lobby from match and keeps a history; compares sessions with and without the
   optimizations and reports honestly, including "no significant difference".
+- Programs you tick under **Settings > Close when playing** are closed (none by default,
+  and they are not reopened).
 - "Open Fortnite" closes Fortnite and the Epic launcher if they are open, applies the
   tweaks and reopens the game.
 

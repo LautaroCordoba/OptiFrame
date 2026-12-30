@@ -45,7 +45,9 @@ vuelve al estado original. Nada queda modificado de forma permanente.
 - No interfiere con EasyAntiCheat ni modifica archivos del juego fuera de la configuración
   del usuario.
 - No gestiona parámetros de lanzamiento ni toca servicios. Solo cierra Fortnite y el
-  launcher de Epic cuando tocás **Abrir Fortnite** con ellos abiertos, para abrirlos de cero.
+  launcher de Epic cuando tocás **Abrir Fortnite** con ellos abiertos, para abrirlos de cero,
+  y los programas que marques en **Configuración > Cerrar al jugar** (no vienen marcados y
+  no se vuelven a abrir solos).
 - No se conecta a internet: sin telemetría, sin descargas, sin autoactualización. Lo único
   que lee del juego es su log (`FortniteGame.log`), solo lectura, y los eventos ETW de
   presentación de frames.
